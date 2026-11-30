@@ -25,6 +25,7 @@ export function ConsultationForm({
   const [sent, setSent] = useState(false);
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<"failed" | "limited" | null>(null);
+  const [summary, setSummary] = useState("");
   const dark = tone === "dark";
   const plan = variant === "plan";
   const field = `field ${dark ? "field-dark" : ""}`;
@@ -36,6 +37,19 @@ export function ConsultationForm({
     const form = event.currentTarget;
     const data = new FormData(form);
     const value = (name: string) => String(data.get(name) ?? "").trim();
+    setSummary(
+      [
+        "Hi Manifest, I would like a free setup plan.",
+        `Name: ${value("name")}`,
+        `Email: ${value("email")}`,
+        `Phone: ${value("phone")}`,
+        value("country") && `Country of residence: ${value("country")}`,
+        `Interested in: ${value("interest")}`,
+        value("message") && `Message: ${value("message")}`,
+      ]
+        .filter(Boolean)
+        .join("\n"),
+    );
     setSending(true);
     setError(null);
     try {
@@ -202,6 +216,24 @@ export function ConsultationForm({
             </Rich>
           )}
         </p>
+      )}
+      {error === "failed" && (
+        <div className="flex flex-wrap gap-3 sm:col-span-2">
+          <a
+            href={whatsappLink(summary)}
+            target="_blank"
+            rel="noopener noreferrer"
+            className={`btn ${dark ? "btn-champagne" : "btn-olive"}`}
+          >
+            {tr("Send via WhatsApp instead")}
+          </a>
+          <a
+            href={`mailto:${site.email}?subject=${encodeURIComponent("Free setup plan request")}&body=${encodeURIComponent(summary)}`}
+            className={`btn ${dark ? "btn-ghost-light" : "btn-ghost-dark"}`}
+          >
+            {tr("Send by email instead")}
+          </a>
+        </div>
       )}
       <div className="flex flex-col gap-4 sm:col-span-2 sm:flex-row sm:items-center sm:justify-between">
         <p className={`text-xs ${dark ? "text-ivory/60" : "text-ink-soft/70"}`}>

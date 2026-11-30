@@ -126,14 +126,28 @@ async function mxTransports(recipient: string) {
 
 type Mail = Parameters<ReturnType<typeof nodemailer.createTransport>["sendMail"]>[0];
 
+/** Machine-readable failure reasons, returned to the browser so a failing setup can be diagnosed from devtools. */
+type FailureReason = "not_configured" | "auth_failed" | "send_failed";
+
+class DeliveryError extends Error {
+  constructor(
+    message: string,
+    readonly reason: FailureReason,
+  ) {
+    super(message);
+  }
+}
+
 /** Tries authenticated SMTP first, then direct MX delivery. Throws only when every route failed. */
 async function deliver(mail: Mail, recipient: string) {
   const errors: string[] = [];
+  let reason: FailureReason = "send_failed";
   const attempt = async (transport: ReturnType<typeof nodemailer.createTransport>, label: string) => {
     try {
       await transport.sendMail(mail);
       return true;
     } catch (error) {
+      if ((error as { code?: string }).code === "EAUTH") reason = "auth_failed";
       errors.push(`${label}: ${error instanceof Error ? error.message : String(error)}`);
       return false;
     } finally {
@@ -143,16 +157,21 @@ async function deliver(mail: Mail, recipient: string) {
 
   const smtp = smtpTransport();
   if (smtp && (await attempt(smtp, "smtp"))) return;
-  if (!smtp) errors.push("smtp: no SMTP_USER/SMTP_PASS configured");
-
-  try {
-    for (const transport of await mxTransports(recipient)) {
-      if (await attempt(transport, "mx")) return;
-    }
-  } catch (error) {
-    errors.push(`mx lookup: ${error instanceof Error ? error.message : String(error)}`);
+  if (!smtp) {
+    errors.push("smtp: SMTP_USER/SMTP_PASS are not configured");
+    reason = "not_configured";
   }
-  throw new Error(errors.join(" | "));
+
+  // Vercel blocks outbound port 25, so direct MX delivery can only hang there.
+  if (process.env.VERCEL) {
+    errors.push("mx: skipped, outbound port 25 is blocked on Vercel");
+    throw new DeliveryError(errors.join(" | "), reason);
+  }
+
+  for (const transport of await mxTransports(recipient)) {
+    if (await attempt(transport, "mx")) return;
+  }
+  throw new DeliveryError(errors.join(" | "), reason);
 }
 
 function buildMessage(e: Enquiry, meta: { ip: string; sentAt: string }) {
@@ -226,7 +245,8 @@ export async function POST(request: Request) {
     // Keep the enquiry in the server log so it can be recovered even when no mail route works.
     console.error("[contact] Failed to send enquiry email:", error instanceof Error ? error.message : error);
     console.error("[contact] Undelivered enquiry:", JSON.stringify(enquiry));
-    return Response.json({ error: "We couldn't send your request. Please try again." }, { status: 502 });
+    const reason: FailureReason = error instanceof DeliveryError ? error.reason : "send_failed";
+    return Response.json({ error: "We couldn't send your request. Please try again.", reason }, { status: 502 });
   }
 
   return Response.json({ ok: true });
