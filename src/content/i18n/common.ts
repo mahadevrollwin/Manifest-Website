@@ -90,6 +90,7 @@ export const commonAr: Record<string, string> = {
   "Ask an adviser": "اسأل مستشارًا",
 
   // Shared: consultation form
+  "Your message has been sent successfully!": "تم إرسال رسالتك بنجاح!",
   "Thank you — we'll be in touch shortly.": "شكرًا لك — سنتواصل معك قريبًا.",
   "Your request has been sent to our team. An adviser will reply within one working day.":
     "تم إرسال طلبك إلى فريقنا. سيردّ عليك أحد المستشارين خلال يوم عمل واحد.",

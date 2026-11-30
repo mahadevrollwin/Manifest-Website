@@ -69,10 +69,11 @@ export function ConsultationForm({
 
   if (sent) {
     return (
-      <div className={`flex flex-col items-start gap-5 py-6 ${dark ? "text-ivory" : "text-olive-deep"}`}>
+      <div role="status" aria-live="polite" className={`flex flex-col items-start gap-5 py-6 ${dark ? "text-ivory" : "text-olive-deep"}`}>
         <CheckCircle2 className="size-10 text-champagne" strokeWidth={1.4} />
-        <h3 className="text-2xl">{tr("Thank you — we'll be in touch shortly.")}</h3>
+        <h3 className="text-2xl">{tr("Your message has been sent successfully!")}</h3>
         <p className={`max-w-md text-sm leading-relaxed ${dark ? "text-ivory/70" : "text-ink-soft/80"}`}>
+          {tr("Thank you — we'll be in touch shortly.")}{" "}
           {tr("Your request has been sent to our team. An adviser will reply within one working day.")}{" "}
           <Rich slots={{ phone: <bdi dir="ltr">{site.phoneDisplay}</bdi> }}>{"Need an answer sooner? Call us on {phone}."}</Rich>
         </p>

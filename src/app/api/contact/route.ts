@@ -1,19 +1,26 @@
+import { resolveMx } from "node:dns/promises";
 import nodemailer from "nodemailer";
 
 /**
- * Emails every "Get my free setup plan" / consultation form submission to the Manifest inbox over SMTP.
+ * Emails every "Get my free setup plan" / consultation form submission to the Manifest inbox.
+ *
+ * Delivery, in order:
+ *   1. Authenticated SMTP, used when SMTP_USER and SMTP_PASS (or SMTP_HOST) are set. Most reliable.
+ *   2. Direct delivery to the recipient domain's own mail servers (its MX records) on port 25. Needs no
+ *      credentials, but only works where the host allows outbound port 25 (many serverless hosts do not).
  *
  * Environment variables (set them in the hosting dashboard, never in code):
- *   SMTP_HOST      required, for example the mail server of the info@manifestbizz.com mailbox
+ *   SMTP_USER      mailbox login (info@manifestbizz.com)
+ *   SMTP_PASS      mailbox password
+ *   SMTP_HOST      default smtp.hostinger.com (where manifestbizz.com mail is hosted)
  *   SMTP_PORT      default 465
  *   SMTP_SECURE    "true" or "false", default true when the port is 465
- *   SMTP_USER      mailbox login (usually info@manifestbizz.com)
- *   SMTP_PASS      mailbox password or app password
  *   CONTACT_TO     recipient, default info@manifestbizz.com
- *   CONTACT_FROM   sender address, default SMTP_USER (use an address the SMTP account may send as)
+ *   CONTACT_FROM   sender address, default SMTP_USER or info@manifestbizz.com
  */
 
 const DEFAULT_RECIPIENT = "info@manifestbizz.com";
+const FALLBACK_MX = ["mx1.hostinger.com", "mx2.hostinger.com"]; // where manifestbizz.com mail is hosted
 const RATE_LIMIT = 5; // submissions per window, per client
 const WINDOW_MS = 10 * 60_000;
 const MAX_BODY_BYTES = 20_000;
@@ -83,22 +90,69 @@ function parseEnquiry(body: unknown): Enquiry | null {
   return enquiry;
 }
 
+const TIMEOUTS = { connectionTimeout: 10_000, greetingTimeout: 10_000, socketTimeout: 15_000 };
+
+/** Authenticated SMTP (the mailbox's own outgoing server). Null when no mail login is configured. */
 function smtpTransport() {
-  const host = process.env.SMTP_HOST;
+  const user = process.env.SMTP_USER;
+  const pass = process.env.SMTP_PASS;
+  const host = process.env.SMTP_HOST || (user && pass ? "smtp.hostinger.com" : "");
   if (!host) return null;
   const port = Number(process.env.SMTP_PORT ?? 465);
   const secure = process.env.SMTP_SECURE ? process.env.SMTP_SECURE === "true" : port === 465;
-  const user = process.env.SMTP_USER;
-  const pass = process.env.SMTP_PASS;
   return nodemailer.createTransport({
     host,
     port,
     secure,
     ...(user && pass ? { auth: { user, pass } } : {}),
-    connectionTimeout: 10_000,
-    greetingTimeout: 10_000,
-    socketTimeout: 15_000,
+    ...TIMEOUTS,
   });
+}
+
+/** Direct delivery to the recipient domain's MX servers, best priority first. */
+async function mxTransports(recipient: string) {
+  const domain = recipient.split("@").pop() ?? "";
+  let hosts: string[] = [];
+  try {
+    hosts = (await resolveMx(domain)).sort((a, b) => a.priority - b.priority).map((record) => record.exchange);
+  } catch {
+    // Some networks refuse Node's built-in DNS client; the known mail servers below still work.
+  }
+  if (!hosts.length && domain === DEFAULT_RECIPIENT.split("@")[1]) hosts = FALLBACK_MX;
+  return hosts.slice(0, 3).map((host) =>
+    nodemailer.createTransport({ host, port: 25, secure: false, tls: { servername: host }, ...TIMEOUTS }),
+  );
+}
+
+type Mail = Parameters<ReturnType<typeof nodemailer.createTransport>["sendMail"]>[0];
+
+/** Tries authenticated SMTP first, then direct MX delivery. Throws only when every route failed. */
+async function deliver(mail: Mail, recipient: string) {
+  const errors: string[] = [];
+  const attempt = async (transport: ReturnType<typeof nodemailer.createTransport>, label: string) => {
+    try {
+      await transport.sendMail(mail);
+      return true;
+    } catch (error) {
+      errors.push(`${label}: ${error instanceof Error ? error.message : String(error)}`);
+      return false;
+    } finally {
+      transport.close();
+    }
+  };
+
+  const smtp = smtpTransport();
+  if (smtp && (await attempt(smtp, "smtp"))) return;
+  if (!smtp) errors.push("smtp: no SMTP_USER/SMTP_PASS configured");
+
+  try {
+    for (const transport of await mxTransports(recipient)) {
+      if (await attempt(transport, "mx")) return;
+    }
+  } catch (error) {
+    errors.push(`mx lookup: ${error instanceof Error ? error.message : String(error)}`);
+  }
+  throw new Error(errors.join(" | "));
 }
 
 function buildMessage(e: Enquiry, meta: { ip: string; sentAt: string }) {
@@ -152,30 +206,27 @@ export async function POST(request: Request) {
   const enquiry = parseEnquiry(body);
   if (!enquiry) return Response.json({ error: "Please check your details and try again." }, { status: 400 });
 
-  const transport = smtpTransport();
-  if (!transport) {
-    console.error("[contact] SMTP_HOST is not configured, enquiry email was not sent.");
-    return Response.json({ error: "Email is not available right now." }, { status: 503 });
-  }
-
   const to = process.env.CONTACT_TO || DEFAULT_RECIPIENT;
   const from = process.env.CONTACT_FROM || process.env.SMTP_USER || DEFAULT_RECIPIENT;
   const { text, html } = buildMessage(enquiry, { ip, sentAt: new Date().toUTCString() });
 
   try {
-    await transport.sendMail({
-      from: { name: "Manifest Website", address: from },
+    await deliver(
+      {
+        from: { name: "Manifest Website", address: from },
+        to,
+        replyTo: { name: enquiry.name, address: enquiry.email },
+        subject: `New enquiry: ${enquiry.name} — ${enquiry.interest}`.slice(0, 200),
+        text,
+        html,
+      },
       to,
-      replyTo: { name: enquiry.name, address: enquiry.email },
-      subject: `New enquiry: ${enquiry.name} — ${enquiry.interest}`.slice(0, 200),
-      text,
-      html,
-    });
+    );
   } catch (error) {
+    // Keep the enquiry in the server log so it can be recovered even when no mail route works.
     console.error("[contact] Failed to send enquiry email:", error instanceof Error ? error.message : error);
+    console.error("[contact] Undelivered enquiry:", JSON.stringify(enquiry));
     return Response.json({ error: "We couldn't send your request. Please try again." }, { status: 502 });
-  } finally {
-    transport.close();
   }
 
   return Response.json({ ok: true });
