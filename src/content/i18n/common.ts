@@ -101,6 +101,7 @@ export const commonAr: Record<string, string> = {
     "عدد الطلبات كبير. يُرجى الانتظار بضع دقائق ثم المحاولة مرة أخرى.",
   "Sending…": "جارٍ الإرسال…",
   "Send via WhatsApp instead": "أرسل عبر واتساب بدلًا من ذلك",
+  Reference: "المرجع",
   "Send by email instead": "أرسل بالبريد الإلكتروني بدلًا من ذلك",
   "Message us on WhatsApp": "راسلنا عبر واتساب",
   "Send another request": "إرسال طلب آخر",

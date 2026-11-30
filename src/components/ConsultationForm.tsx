@@ -25,6 +25,7 @@ export function ConsultationForm({
   const [sent, setSent] = useState(false);
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<"failed" | "limited" | null>(null);
+  const [errorCode, setErrorCode] = useState("");
   const [summary, setSummary] = useState("");
   const dark = tone === "dark";
   const plan = variant === "plan";
@@ -69,14 +70,17 @@ export function ConsultationForm({
         }),
       });
       if (!response.ok) {
-        const info = await response.json().catch(() => null);
+        const info = (await response.json().catch(() => null)) as { reason?: string } | null;
         console.warn("[contact] Submission failed", response.status, info);
+        setErrorCode(info?.reason ?? `http_${response.status}`);
         setError(response.status === 429 ? "limited" : "failed");
         return;
       }
       form.reset();
       setSent(true);
-    } catch {
+    } catch (err) {
+      console.warn("[contact] Submission failed", err);
+      setErrorCode("network");
       setError("failed");
     } finally {
       setSending(false);
@@ -216,6 +220,11 @@ export function ConsultationForm({
             >
               {"We couldn't send your request. Please try again, or email us at {email} or call {phone}."}
             </Rich>
+          )}
+          {errorCode && error === "failed" && (
+            <span className="mt-1 block text-xs opacity-60">
+              {tr("Reference")}: <bdi dir="ltr">{errorCode}</bdi>
+            </span>
           )}
         </p>
       )}

@@ -21,6 +21,9 @@ import nodemailer from "nodemailer";
  * GET /api/contact/ reports which settings the running deployment can see (never their values).
  */
 
+// SMTP login + send can outlast the 10 s legacy default on Vercel Hobby; allow up to a minute.
+export const maxDuration = 60;
+
 const DEFAULT_RECIPIENT = "info@manifestbizz.com";
 const DEFAULT_SMTP_HOST = "smtp.hostinger.com";
 const FALLBACK_MX = ["mx1.hostinger.com", "mx2.hostinger.com"]; // where manifestbizz.com mail is hosted
@@ -110,7 +113,7 @@ function smtpConfig() {
   return { user, pass, host, port };
 }
 
-const TIMEOUTS = { connectionTimeout: 10_000, greetingTimeout: 10_000, socketTimeout: 20_000 };
+const TIMEOUTS = { connectionTimeout: 8_000, greetingTimeout: 8_000, socketTimeout: 15_000 };
 
 type Transport = ReturnType<typeof nodemailer.createTransport>;
 type Mail = Parameters<Transport["sendMail"]>[0];
