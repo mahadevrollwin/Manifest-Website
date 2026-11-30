@@ -112,25 +112,26 @@ class ResendError extends Error {
   }
 }
 
-/** Sends the email through Resend. Resolves with Resend's email id only when Resend accepted the request. */
-async function sendWithResend(enquiry: Enquiry, sentAt: string): Promise<string> {
-  const { apiKey, from, to, base } = resendSettings();
-  const missing = [!apiKey && "RESEND_API_KEY", !from && "RESEND_FROM", !to && "RESEND_TO"].filter(Boolean);
-  if (missing.length) throw new ResendError(`missing ${missing.join(", ")}`, "not_configured");
+/** Resend's shared test sender: works without a verified domain, but only delivers to the Resend account owner. */
+const TEST_SENDER = "Manifest Website <onboarding@resend.dev>";
 
-  const { text, html } = buildMessage(enquiry, sentAt);
+/** One attempt to hand the email to Resend. Resolves with Resend's email id only when Resend accepted it. */
+async function postToResend(
+  { apiKey, base }: { apiKey: string; base: string },
+  message: { from: string; to: string; replyTo: string; text: string; html: string },
+): Promise<string> {
   let response: Response;
   try {
     response = await fetch(`${base}/emails`, {
       method: "POST",
       headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" },
       body: JSON.stringify({
-        from,
-        to: [to],
-        reply_to: `${enquiry.name.replace(/[<>",]/g, "")} <${enquiry.email}>`,
+        from: message.from,
+        to: [message.to],
+        reply_to: message.replyTo,
         subject: SUBJECT,
-        text,
-        html,
+        text: message.text,
+        html: message.html,
       }),
       signal: AbortSignal.timeout(20_000),
       cache: "no-store",
@@ -158,6 +159,27 @@ async function sendWithResend(enquiry: Enquiry, sentAt: string): Promise<string>
       ? "auth_failed"
       : "send_failed";
   throw new ResendError(`Resend ${response.status}: ${raw}`, reason);
+}
+
+/**
+ * Sends the enquiry using RESEND_FROM / RESEND_TO. While the sending domain is not yet verified in Resend that is
+ * rejected, so it falls back once to Resend's test sender (onboarding@resend.dev). That sender can only deliver to
+ * the Resend account owner, so the optional RESEND_TEST_TO names that address (it defaults to RESEND_TO).
+ */
+async function sendWithResend(enquiry: Enquiry, sentAt: string): Promise<string> {
+  const { apiKey, from, to, base } = resendSettings();
+  const missing = [!apiKey && "RESEND_API_KEY", !from && "RESEND_FROM", !to && "RESEND_TO"].filter(Boolean);
+  if (missing.length) throw new ResendError(`missing ${missing.join(", ")}`, "not_configured");
+
+  const { text, html } = buildMessage(enquiry, sentAt);
+  const replyTo = `${enquiry.name.replace(/[<>",]/g, "")} <${enquiry.email}>`;
+  try {
+    return await postToResend({ apiKey, base }, { from, to, replyTo, text, html });
+  } catch (error) {
+    if (!(error instanceof ResendError) || error.reason !== "sender_rejected") throw error;
+    console.warn("[contact] Configured sender rejected by Resend; retrying with the Resend test sender:", error.message);
+    return postToResend({ apiKey, base }, { from: TEST_SENDER, to: env("RESEND_TEST_TO") || to, replyTo, text, html });
+  }
 }
 
 function buildMessage(e: Enquiry, sentAt: string) {
@@ -201,6 +223,7 @@ export async function GET() {
       resendFrom: from || null,
       resendToSet: Boolean(to),
       resendTo: to || null,
+      resendTestToSet: Boolean(env("RESEND_TEST_TO")),
       deployment: process.env.VERCEL_ENV ?? "local",
     },
     { headers: { "Cache-Control": "no-store" } },
