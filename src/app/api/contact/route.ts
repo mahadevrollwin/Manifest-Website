@@ -1,37 +1,21 @@
-import { resolveMx } from "node:dns/promises";
 import { connection } from "next/server";
-import nodemailer from "nodemailer";
 
 /**
- * Emails every "Get my free setup plan" / consultation form submission to the Manifest inbox.
+ * Receives the consultation / "Get my free setup plan" forms (homepage, contact page, blog articles) and emails
+ * the lead to Manifest through Resend's HTTPS API. Runs on the server only, so the API key never reaches the browser.
  *
- * Delivery, in order:
- *   1. Resend (HTTPS API), when RESEND_API_KEY is set. Recommended: works on Vercel with no mail ports.
- *   2. Authenticated SMTP with the mailbox login. Tries the configured port first, then the other
- *      submission port (465 <-> 587) if the connection fails.
- *   3. Direct delivery to the recipient domain's own mail servers (MX) on port 25, only off Vercel.
+ * Environment variables (server-side, set in the hosting dashboard; redeploy after changing them):
+ *   RESEND_API_KEY   Resend API key (re_...)
+ *   RESEND_FROM      sender on a domain verified in Resend, e.g. "Manifest Website <noreply@manifestbizz.com>"
+ *   RESEND_TO        recipient of every lead, e.g. info@manifestbizz.com
  *
- * Environment variables (set them in the hosting dashboard, then redeploy, since values are read at deploy time):
- *   RESEND_API_KEY Resend API key (re_...)
- *   RESEND_FROM    sender on a domain verified in Resend, e.g. "Manifest Website <noreply@manifestbizz.com>".
- *                  Defaults to Resend's sandbox sender onboarding@resend.dev, which can only email the
- *                  Resend account owner until a domain is verified.
- *   SMTP_USER      mailbox login, e.g. info@manifestbizz.com   (aliases: SMTP_USERNAME, EMAIL_USER, MAIL_USER)
- *   SMTP_PASS      mailbox password                           (aliases: SMTP_PASSWORD, EMAIL_PASS, MAIL_PASSWORD)
- *   SMTP_HOST      default smtp.hostinger.com
- *   SMTP_PORT      default 465 (TLS); 587 uses STARTTLS. The TLS mode always follows the port.
- *   CONTACT_TO     recipient, default info@manifestbizz.com
- *
- * The sender is always the SMTP login, because Hostinger rejects mail "from" any other address.
+ * A request only succeeds when Resend itself accepts the email; there is no other delivery path.
  * GET /api/contact/ reports which settings the running deployment can see (never their values).
  */
 
-// SMTP login + send can outlast the 10 s legacy default on Vercel Hobby; allow up to a minute.
-export const maxDuration = 60;
+export const maxDuration = 30;
 
-const DEFAULT_RECIPIENT = "info@manifestbizz.com";
-const DEFAULT_SMTP_HOST = "smtp.hostinger.com";
-const FALLBACK_MX = ["mx1.hostinger.com", "mx2.hostinger.com"]; // where manifestbizz.com mail is hosted
+const SUBJECT = "New Website Inquiry - Manifest Bizz";
 const RATE_LIMIT = 5; // submissions per window, per client
 const WINDOW_MS = 10 * 60_000;
 const MAX_BODY_BYTES = 20_000;
@@ -101,52 +85,25 @@ function parseEnquiry(body: unknown): Enquiry | null {
   return enquiry;
 }
 
-/** Reads the first set variable among `names`, ignoring surrounding whitespace and quotes pasted from a .env file. */
-function env(...names: string[]) {
-  for (const name of names) {
-    const value = process.env[name]?.trim().replace(/^(["'])(.*)\1$/, "$2").trim();
-    if (value) return value;
-  }
-  return "";
+/** Reads a server-side setting, ignoring surrounding whitespace and quotes pasted from a .env file. */
+function env(name: string) {
+  return process.env[name]?.trim().replace(/^(["'])(.*)\1$/, "$2").trim() ?? "";
 }
 
-function smtpConfig() {
-  const user = env("SMTP_USER", "SMTP_USERNAME", "SMTP_LOGIN", "EMAIL_USER", "EMAIL_USERNAME", "MAIL_USER", "MAIL_USERNAME");
-  const pass = env("SMTP_PASS", "SMTP_PASSWORD", "EMAIL_PASS", "EMAIL_PASSWORD", "MAIL_PASS", "MAIL_PASSWORD");
-  const host = env("SMTP_HOST", "EMAIL_HOST", "MAIL_HOST") || DEFAULT_SMTP_HOST;
-  const port = Number(env("SMTP_PORT", "EMAIL_PORT", "MAIL_PORT")) || 465;
-  return { user, pass, host, port };
+function resendSettings() {
+  return {
+    apiKey: env("RESEND_API_KEY"),
+    from: env("RESEND_FROM"),
+    to: env("RESEND_TO"),
+    // Overridable so the integration can be exercised against a local stand-in for Resend in tests.
+    base: env("RESEND_API_URL") || "https://api.resend.com",
+  };
 }
 
-const TIMEOUTS = { connectionTimeout: 8_000, greetingTimeout: 8_000, socketTimeout: 15_000 };
-
-type Transport = ReturnType<typeof nodemailer.createTransport>;
-type Mail = Parameters<Transport["sendMail"]>[0];
-
-function smtpTransport(host: string, port: number, user: string, pass: string) {
-  // Port 465 speaks TLS from the first byte; every other port starts plain and upgrades with STARTTLS.
-  return nodemailer.createTransport({ host, port, secure: port === 465, auth: { user, pass }, ...TIMEOUTS });
-}
-
-/** Direct delivery to the recipient domain's MX servers, best priority first. */
-async function mxTransports(recipient: string) {
-  const domain = recipient.split("@").pop() ?? "";
-  let hosts: string[] = [];
-  try {
-    hosts = (await resolveMx(domain)).sort((a, b) => a.priority - b.priority).map((record) => record.exchange);
-  } catch {
-    // Some networks refuse Node's built-in DNS client; the known mail servers below still work.
-  }
-  if (!hosts.length && domain === DEFAULT_RECIPIENT.split("@")[1]) hosts = FALLBACK_MX;
-  return hosts.slice(0, 3).map((host) =>
-    nodemailer.createTransport({ host, port: 25, secure: false, tls: { servername: host }, ...TIMEOUTS }),
-  );
-}
-
-/** Machine-readable failure reasons, returned to the browser so a failing setup can be diagnosed from devtools. */
+/** Machine-readable failure reasons, logged and returned for diagnosis; the visitor only sees a generic message. */
 type FailureReason = "not_configured" | "auth_failed" | "sender_rejected" | "connection_failed" | "send_failed";
 
-class DeliveryError extends Error {
+class ResendError extends Error {
   constructor(
     message: string,
     readonly reason: FailureReason,
@@ -155,28 +112,13 @@ class DeliveryError extends Error {
   }
 }
 
-function classify(error: unknown): FailureReason {
-  const e = error as { code?: string; responseCode?: number; command?: string };
-  if (e.code === "EAUTH" || e.responseCode === 535 || e.responseCode === 534) return "auth_failed";
-  if (e.code === "EENVELOPE" || (e.command === "MAIL FROM" && (e.responseCode ?? 0) >= 500)) return "sender_rejected";
-  if (["ETIMEDOUT", "ECONNECTION", "ESOCKET", "EDNS", "ECONNREFUSED", "ECONNRESET", "ETLS"].includes(e.code ?? ""))
-    return "connection_failed";
-  return "send_failed";
-}
+/** Sends the email through Resend. Resolves with Resend's email id only when Resend accepted the request. */
+async function sendWithResend(enquiry: Enquiry, sentAt: string): Promise<string> {
+  const { apiKey, from, to, base } = resendSettings();
+  const missing = [!apiKey && "RESEND_API_KEY", !from && "RESEND_FROM", !to && "RESEND_TO"].filter(Boolean);
+  if (missing.length) throw new ResendError(`missing ${missing.join(", ")}`, "not_configured");
 
-const errorText = (error: unknown) => (error instanceof Error ? error.message : String(error)).slice(0, 300);
-
-type ResendPayload = { to: string; replyTo: { name: string; address: string }; subject: string; text: string; html: string };
-
-/**
- * Sends through Resend's HTTPS API, which works on any host (no mail ports involved).
- * Until a domain is verified in Resend, its sandbox sender `onboarding@resend.dev` can only deliver to the
- * Resend account owner's own address, so RESEND_FROM must be set to an address on a verified domain for
- * info@manifestbizz.com to receive mail.
- */
-async function sendWithResend(apiKey: string, mail: ResendPayload) {
-  const from = env("RESEND_FROM", "CONTACT_FROM") || "Manifest Website <onboarding@resend.dev>";
-  const base = env("RESEND_API_URL") || "https://api.resend.com";
+  const { text, html } = buildMessage(enquiry, sentAt);
   let response: Response;
   try {
     response = await fetch(`${base}/emails`, {
@@ -184,141 +126,103 @@ async function sendWithResend(apiKey: string, mail: ResendPayload) {
       headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" },
       body: JSON.stringify({
         from,
-        to: [mail.to],
-        reply_to: `${mail.replyTo.name.replace(/[<>",]/g, "")} <${mail.replyTo.address}>`,
-        subject: mail.subject,
-        text: mail.text,
-        html: mail.html,
+        to: [to],
+        reply_to: `${enquiry.name.replace(/[<>",]/g, "")} <${enquiry.email}>`,
+        subject: SUBJECT,
+        text,
+        html,
       }),
       signal: AbortSignal.timeout(20_000),
+      cache: "no-store",
     });
   } catch (error) {
-    throw new DeliveryError(`resend: ${errorText(error)}`, "connection_failed");
+    throw new ResendError(`request failed: ${error instanceof Error ? error.message : String(error)}`, "connection_failed");
   }
-  if (response.ok) return;
 
-  const detail = (await response.text().catch(() => "")).slice(0, 300);
-  // 401/403: bad or restricted API key. 403/422 about domains or recipients: the From domain is not verified.
-  const unverified = /domain|verify|verified|testing emails|your own email/i.test(detail);
-  const reason: FailureReason =
-    unverified ? "sender_rejected" : response.status === 401 || response.status === 403 ? "auth_failed" : "send_failed";
-  throw new DeliveryError(`resend ${response.status}: ${detail}`, reason);
+  const raw = (await response.text().catch(() => "")).slice(0, 400);
+  if (response.ok) {
+    try {
+      const id = (JSON.parse(raw) as { id?: string }).id;
+      if (id) return id;
+    } catch {
+      // fall through: a 2xx without an id is not a confirmed send
+    }
+    throw new ResendError(`unexpected response: ${raw}`, "send_failed");
+  }
+
+  // 401/403 = bad key; a message about domains/testing recipients = the From domain is not verified yet.
+  const unverified = /domain|verify|verified|testing emails|your own email/i.test(raw);
+  const reason: FailureReason = unverified
+    ? "sender_rejected"
+    : response.status === 401 || response.status === 403
+      ? "auth_failed"
+      : "send_failed";
+  throw new ResendError(`Resend ${response.status}: ${raw}`, reason);
 }
 
-/** Resend first (when RESEND_API_KEY is set), then authenticated SMTP, then direct MX delivery off Vercel. */
-async function deliver(mail: Omit<Mail, "from">, recipient: string) {
-  const resendKey = env("RESEND_API_KEY");
-  let resendError: DeliveryError | null = null;
-  if (resendKey) {
-    try {
-      const { to, replyTo, subject, text, html } = mail as Record<string, unknown>;
-      await sendWithResend(resendKey, { to: String(to), replyTo: replyTo as ResendPayload["replyTo"], subject: String(subject), text: String(text), html: String(html) });
-      return;
-    } catch (error) {
-      resendError = error instanceof DeliveryError ? error : new DeliveryError(errorText(error), "send_failed");
-      // Without an SMTP login there is nothing else to try, so report the Resend failure as it is.
-      const { user, pass } = smtpConfig();
-      if (!(user && pass)) throw resendError;
-    }
-  }
-
-  const errors: string[] = resendError ? [resendError.message] : [];
-  let reason = (resendError?.reason ?? "send_failed") as FailureReason;
-  const attempt = async (transport: Transport, message: Mail, label: string) => {
-    try {
-      await transport.sendMail(message);
-      return true;
-    } catch (error) {
-      reason = classify(error);
-      errors.push(`${label}: ${errorText(error)}`);
-      return false;
-    } finally {
-      transport.close();
-    }
-  };
-
-  const { user, pass, host, port } = smtpConfig();
-  if (user && pass) {
-    const from = { name: "Manifest Website", address: user };
-    for (const p of [port, port === 465 ? 587 : 465]) {
-      if (await attempt(smtpTransport(host, p, user, pass), { ...mail, from }, `smtp ${host}:${p}`)) return;
-      // A wrong password or refused sender fails the same way on every port, so stop there.
-      if (reason === "auth_failed" || reason === "sender_rejected") break;
-    }
-  } else {
-    errors.push(`smtp: missing ${[!user && "SMTP_USER", !pass && "SMTP_PASS"].filter(Boolean).join(" and ")}`);
-    reason = "not_configured";
-  }
-
-  if (process.env.VERCEL) throw new DeliveryError(errors.join(" | "), reason);
-
-  const from = { name: "Manifest Website", address: user || recipient };
-  for (const transport of await mxTransports(recipient)) {
-    if (await attempt(transport, { ...mail, from }, "mx")) return;
-  }
-  throw new DeliveryError(errors.join(" | "), reason);
-}
-
-function buildMessage(e: Enquiry, meta: { sentAt: string }) {
+function buildMessage(e: Enquiry, sentAt: string) {
   const rows: [string, string][] = [
-    ["Name", e.name],
-    ["Email", e.email],
-    ["Phone / WhatsApp", e.phone],
+    ["Visitor name", e.name],
+    ["Email address", e.email],
+    ["Phone number", e.phone],
     ...(e.country ? ([["Country of residence", e.country]] as [string, string][]) : []),
     ["Interested in", e.interest],
-    ["Message", e.message || "—"],
-    ["Page", e.page || "—"],
+    ["Project details", e.message || "—"],
+    ["Submitted from", e.page || "—"],
     ["Site language", e.language],
-    ["Received", meta.sentAt],
+    ["Received", sentAt],
   ];
-  const text = ["New website enquiry — Get my free setup plan", "", ...rows.map(([k, v]) => `${k}: ${v}`)].join("\n");
-  const html = `<div style="font-family:Arial,Helvetica,sans-serif;color:#1d2316;max-width:640px">
-<h2 style="margin:0 0 4px;font-size:20px;color:#2a321f">New website enquiry</h2>
-<p style="margin:0 0 18px;color:#6b7060">Submitted through “Get my free setup plan”.</p>
-<table style="border-collapse:collapse;width:100%">${rows
+  const text = [SUBJECT, "", ...rows.map(([k, v]) => `${k}: ${v}`), "", `Reply to this email to answer ${e.name} directly.`].join(
+    "\n",
+  );
+  const html = `<!doctype html><html><body style="margin:0;padding:24px;background:#f8f7f2">
+<div style="font-family:Arial,Helvetica,sans-serif;color:#1d2316;max-width:640px;margin:0 auto;background:#ffffff;border:1px solid #e4ead8">
+<div style="background:#2a321f;padding:20px 28px"><div style="color:#c4b48a;font-size:12px;letter-spacing:2px;text-transform:uppercase">Manifest Business Services</div>
+<div style="color:#f8f7f2;font-size:22px;margin-top:6px">New Website Inquiry</div></div>
+<div style="padding:24px 28px"><table style="border-collapse:collapse;width:100%">${rows
     .map(
       ([k, v]) =>
-        `<tr><td style="padding:8px 12px;border:1px solid #e4ead8;background:#f8f7f2;font-weight:bold;white-space:nowrap;vertical-align:top">${escapeHtml(k)}</td><td style="padding:8px 12px;border:1px solid #e4ead8;white-space:pre-wrap">${escapeHtml(v)}</td></tr>`,
+        `<tr><td style="padding:10px 12px;border:1px solid #e4ead8;background:#f8f7f2;font-weight:bold;white-space:nowrap;vertical-align:top;width:170px">${escapeHtml(k)}</td><td style="padding:10px 12px;border:1px solid #e4ead8;white-space:pre-wrap;vertical-align:top">${escapeHtml(v)}</td></tr>`,
     )
     .join("")}</table>
-<p style="margin:18px 0 0;color:#6b7060;font-size:12px">Reply to this email to answer ${escapeHtml(e.name)} directly.</p>
-</div>`;
+<p style="margin:20px 0 0;color:#6b7060;font-size:13px">Reply to this email to answer ${escapeHtml(e.name)} directly.</p></div>
+</div></body></html>`;
   return { text, html };
 }
 
 /** Configuration check for the running deployment. Shows which settings exist, never their values. */
 export async function GET() {
   await connection(); // read the settings at request time, not frozen into the build
-  const { user, pass, host, port } = smtpConfig();
+  const { apiKey, from, to } = resendSettings();
   return Response.json(
     {
-      resendKeySet: Boolean(env("RESEND_API_KEY")),
-      resendFrom: env("RESEND_FROM", "CONTACT_FROM") || "Manifest Website <onboarding@resend.dev> (sandbox default)",
-      smtpUser: user ? user.replace(/^(.).*(@.*)$/, "$1***$2") : null,
-      smtpPassSet: Boolean(pass),
-      smtpHost: host,
-      smtpPort: port,
-      recipient: env("CONTACT_TO") || DEFAULT_RECIPIENT,
+      resendApiKeySet: Boolean(apiKey),
+      resendFromSet: Boolean(from),
+      resendFrom: from || null,
+      resendToSet: Boolean(to),
+      resendTo: to || null,
       deployment: process.env.VERCEL_ENV ?? "local",
     },
     { headers: { "Cache-Control": "no-store" } },
   );
 }
 
+const GENERIC_ERROR = "Something went wrong. Please try again.";
+
 export async function POST(request: Request) {
   const ip = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ?? "anonymous";
   if (rateLimited(ip)) {
-    return Response.json({ error: "Too many requests. Please wait a few minutes and try again." }, { status: 429 });
+    return Response.json({ error: GENERIC_ERROR, reason: "rate_limited" }, { status: 429 });
   }
   if (Number(request.headers.get("content-length") ?? 0) > MAX_BODY_BYTES) {
-    return Response.json({ error: "Invalid request." }, { status: 413 });
+    return Response.json({ error: GENERIC_ERROR, reason: "too_large" }, { status: 413 });
   }
 
   let body: unknown;
   try {
     body = await request.json();
   } catch {
-    return Response.json({ error: "Invalid request." }, { status: 400 });
+    return Response.json({ error: GENERIC_ERROR, reason: "invalid_json" }, { status: 400 });
   }
 
   // Honeypot: real visitors never see or fill this field, so bots get a silent success.
@@ -326,32 +230,19 @@ export async function POST(request: Request) {
   if (typeof honeypot === "string" && honeypot.trim()) return Response.json({ ok: true });
 
   const enquiry = parseEnquiry(body);
-  if (!enquiry) return Response.json({ error: "Please check your details and try again." }, { status: 400 });
-
-  const to = env("CONTACT_TO") || DEFAULT_RECIPIENT;
-  const { text, html } = buildMessage(enquiry, { sentAt: new Date().toUTCString() });
+  if (!enquiry) return Response.json({ error: GENERIC_ERROR, reason: "invalid_fields" }, { status: 400 });
 
   try {
-    await deliver(
-      {
-        to,
-        replyTo: { name: enquiry.name, address: enquiry.email },
-        subject: `New enquiry: ${enquiry.name} — ${enquiry.interest}`.slice(0, 200),
-        text,
-        html,
-      },
-      to,
-    );
+    const id = await sendWithResend(enquiry, new Date().toUTCString());
+    return Response.json({ ok: true, id }, { headers: { "Cache-Control": "no-store" } });
   } catch (error) {
-    // Keep the enquiry in the server log so it can be recovered even when no mail route works.
-    console.error("[contact] Failed to send enquiry email:", errorText(error));
+    // Keep the enquiry in the server log so it can be recovered when the email could not be sent.
+    console.error("[contact] Resend did not accept the email:", error instanceof Error ? error.message : error);
     console.error("[contact] Undelivered enquiry:", JSON.stringify(enquiry));
-    const reason: FailureReason = error instanceof DeliveryError ? error.reason : "send_failed";
+    const reason: FailureReason = error instanceof ResendError ? error.reason : "send_failed";
     return Response.json(
-      { error: "We couldn't send your request. Please try again.", reason, detail: errorText(error) },
+      { error: GENERIC_ERROR, reason },
       { status: 502, headers: { "Cache-Control": "no-store" } },
     );
   }
-
-  return Response.json({ ok: true }, { headers: { "Cache-Control": "no-store" } });
 }

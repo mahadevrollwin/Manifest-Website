@@ -92,15 +92,8 @@ export const commonAr: Record<string, string> = {
   // Shared: consultation form
   "Thank you! Your inquiry has been sent successfully.": "شكرًا لك! تم إرسال استفسارك بنجاح.",
   "We will get back to you shortly.": "سنعاود التواصل معك قريبًا.",
-  "Need an answer sooner? Call us on {phone}.": "تحتاج إلى رد أسرع؟ اتصل بنا على {phone}.",
-  "We couldn't send your request. Please try again, or email us at {email} or call {phone}.":
-    "تعذّر إرسال طلبك. يُرجى المحاولة مرة أخرى، أو راسلنا على {email} أو اتصل على {phone}.",
-  "Too many requests. Please wait a few minutes and try again.":
-    "عدد الطلبات كبير. يُرجى الانتظار بضع دقائق ثم المحاولة مرة أخرى.",
+  "Something went wrong. Please try again.": "حدث خطأ ما. يُرجى المحاولة مرة أخرى.",
   "Sending…": "جارٍ الإرسال…",
-  "Send via WhatsApp instead": "أرسل عبر واتساب بدلًا من ذلك",
-  Reference: "المرجع",
-  "Send by email instead": "أرسل بالبريد الإلكتروني بدلًا من ذلك",
   "Message us on WhatsApp": "راسلنا عبر واتساب",
   "Send another request": "إرسال طلب آخر",
   "Full name": "الاسم الكامل",

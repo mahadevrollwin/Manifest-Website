@@ -2,9 +2,8 @@
 
 import { useState, type FormEvent } from "react";
 import { ArrowUpRight, CheckCircle2 } from "lucide-react";
-import { Rich } from "./T";
 import { useLang } from "./useLang";
-import { consultationInterests, site, whatsappLink } from "@/content/site";
+import { consultationInterests, whatsappLink } from "@/content/site";
 
 type ConsultationFormProps = {
   tone?: "light" | "dark";
@@ -24,9 +23,7 @@ export function ConsultationForm({
   const { tr, lang } = useLang();
   const [sent, setSent] = useState(false);
   const [sending, setSending] = useState(false);
-  const [error, setError] = useState<"failed" | "limited" | null>(null);
-  const [errorCode, setErrorCode] = useState("");
-  const [summary, setSummary] = useState("");
+  const [error, setError] = useState(false);
   const dark = tone === "dark";
   const plan = variant === "plan";
   const field = `field ${dark ? "field-dark" : ""}`;
@@ -38,21 +35,8 @@ export function ConsultationForm({
     const form = event.currentTarget;
     const data = new FormData(form);
     const value = (name: string) => String(data.get(name) ?? "").trim();
-    setSummary(
-      [
-        "Hi Manifest, I would like a free setup plan.",
-        `Name: ${value("name")}`,
-        `Email: ${value("email")}`,
-        `Phone: ${value("phone")}`,
-        value("country") && `Country of residence: ${value("country")}`,
-        `Interested in: ${value("interest")}`,
-        value("message") && `Message: ${value("message")}`,
-      ]
-        .filter(Boolean)
-        .join("\n"),
-    );
     setSending(true);
-    setError(null);
+    setError(false);
     try {
       const response = await fetch("/api/contact/", {
         method: "POST",
@@ -70,18 +54,16 @@ export function ConsultationForm({
         }),
       });
       if (!response.ok) {
-        const info = (await response.json().catch(() => null)) as { reason?: string } | null;
-        console.warn("[contact] Submission failed", response.status, info);
-        setErrorCode(info?.reason ?? `http_${response.status}`);
-        setError(response.status === 429 ? "limited" : "failed");
+        // The visitor sees a generic message; the reason is only logged for debugging.
+        console.warn("[contact] Submission failed", response.status, await response.json().catch(() => null));
+        setError(true);
         return;
       }
       form.reset();
       setSent(true);
     } catch (err) {
       console.warn("[contact] Submission failed", err);
-      setErrorCode("network");
-      setError("failed");
+      setError(true);
     } finally {
       setSending(false);
     }
@@ -101,8 +83,7 @@ export function ConsultationForm({
         </span>
         <h3 className="text-2xl leading-snug sm:text-[1.75rem]">{tr("Thank you! Your inquiry has been sent successfully.")}</h3>
         <p className={`max-w-md text-[0.95rem] leading-relaxed ${dark ? "text-ivory/75" : "text-ink-soft/85"}`}>
-          {tr("We will get back to you shortly.")}{" "}
-          <Rich slots={{ phone: <bdi dir="ltr">{site.phoneDisplay}</bdi> }}>{"Need an answer sooner? Call us on {phone}."}</Rich>
+          {tr("We will get back to you shortly.")}
         </p>
         <a
           href={whatsappLink("Hi Manifest, I have just sent a consultation request through your website.")}
@@ -212,46 +193,8 @@ export function ConsultationForm({
           role="alert"
           className={`border-s-2 border-champagne ps-4 text-sm leading-relaxed sm:col-span-2 ${dark ? "text-ivory" : "text-olive-deep"}`}
         >
-          {error === "limited" ? (
-            tr("Too many requests. Please wait a few minutes and try again.")
-          ) : (
-            <Rich
-              slots={{
-                email: (
-                  <a href={`mailto:${site.email}`} className="underline decoration-champagne underline-offset-4">
-                    <bdi dir="ltr">{site.email}</bdi>
-                  </a>
-                ),
-                phone: <bdi dir="ltr">{site.phoneDisplay}</bdi>,
-              }}
-            >
-              {"We couldn't send your request. Please try again, or email us at {email} or call {phone}."}
-            </Rich>
-          )}
-          {errorCode && error === "failed" && (
-            <span className="mt-1 block text-xs opacity-60">
-              {tr("Reference")}: <bdi dir="ltr">{errorCode}</bdi>
-            </span>
-          )}
+          {tr("Something went wrong. Please try again.")}
         </p>
-      )}
-      {error === "failed" && (
-        <div className="flex flex-wrap gap-3 sm:col-span-2">
-          <a
-            href={whatsappLink(summary)}
-            target="_blank"
-            rel="noopener noreferrer"
-            className={`btn ${dark ? "btn-champagne" : "btn-olive"}`}
-          >
-            {tr("Send via WhatsApp instead")}
-          </a>
-          <a
-            href={`mailto:${site.email}?subject=${encodeURIComponent("Free setup plan request")}&body=${encodeURIComponent(summary)}`}
-            className={`btn ${dark ? "btn-ghost-light" : "btn-ghost-dark"}`}
-          >
-            {tr("Send by email instead")}
-          </a>
-        </div>
       )}
       <div className="flex flex-col gap-4 sm:col-span-2 sm:flex-row sm:items-center sm:justify-between">
         <p className={`text-xs ${dark ? "text-ivory/60" : "text-ink-soft/70"}`}>
