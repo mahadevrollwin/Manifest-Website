@@ -1,25 +1,28 @@
 import { resolveMx } from "node:dns/promises";
+import { connection } from "next/server";
 import nodemailer from "nodemailer";
 
 /**
  * Emails every "Get my free setup plan" / consultation form submission to the Manifest inbox.
  *
  * Delivery, in order:
- *   1. Authenticated SMTP, used when SMTP_USER and SMTP_PASS (or SMTP_HOST) are set. Most reliable.
- *   2. Direct delivery to the recipient domain's own mail servers (its MX records) on port 25. Needs no
- *      credentials, but only works where the host allows outbound port 25 (many serverless hosts do not).
+ *   1. Authenticated SMTP with the mailbox login. Required on Vercel, which blocks outbound port 25.
+ *      Tries the configured port first, then the other submission port (465 <-> 587) if the connection fails.
+ *   2. Direct delivery to the recipient domain's own mail servers (MX) on port 25, only off Vercel.
  *
- * Environment variables (set them in the hosting dashboard, never in code):
- *   SMTP_USER      mailbox login (info@manifestbizz.com)
- *   SMTP_PASS      mailbox password
- *   SMTP_HOST      default smtp.hostinger.com (where manifestbizz.com mail is hosted)
- *   SMTP_PORT      default 465
- *   SMTP_SECURE    "true" or "false", default true when the port is 465
+ * Environment variables (set them in the hosting dashboard, then redeploy, since values are read at deploy time):
+ *   SMTP_USER      mailbox login, e.g. info@manifestbizz.com   (aliases: SMTP_USERNAME, EMAIL_USER, MAIL_USER)
+ *   SMTP_PASS      mailbox password                           (aliases: SMTP_PASSWORD, EMAIL_PASS, MAIL_PASSWORD)
+ *   SMTP_HOST      default smtp.hostinger.com
+ *   SMTP_PORT      default 465 (TLS); 587 uses STARTTLS. The TLS mode always follows the port.
  *   CONTACT_TO     recipient, default info@manifestbizz.com
- *   CONTACT_FROM   sender address, default SMTP_USER or info@manifestbizz.com
+ *
+ * The sender is always the SMTP login, because Hostinger rejects mail "from" any other address.
+ * GET /api/contact/ reports which settings the running deployment can see (never their values).
  */
 
 const DEFAULT_RECIPIENT = "info@manifestbizz.com";
+const DEFAULT_SMTP_HOST = "smtp.hostinger.com";
 const FALLBACK_MX = ["mx1.hostinger.com", "mx2.hostinger.com"]; // where manifestbizz.com mail is hosted
 const RATE_LIMIT = 5; // submissions per window, per client
 const WINDOW_MS = 10 * 60_000;
@@ -90,23 +93,31 @@ function parseEnquiry(body: unknown): Enquiry | null {
   return enquiry;
 }
 
-const TIMEOUTS = { connectionTimeout: 10_000, greetingTimeout: 10_000, socketTimeout: 15_000 };
+/** Reads the first set variable among `names`, ignoring surrounding whitespace and quotes pasted from a .env file. */
+function env(...names: string[]) {
+  for (const name of names) {
+    const value = process.env[name]?.trim().replace(/^(["'])(.*)\1$/, "$2").trim();
+    if (value) return value;
+  }
+  return "";
+}
 
-/** Authenticated SMTP (the mailbox's own outgoing server). Null when no mail login is configured. */
-function smtpTransport() {
-  const user = process.env.SMTP_USER;
-  const pass = process.env.SMTP_PASS;
-  const host = process.env.SMTP_HOST || (user && pass ? "smtp.hostinger.com" : "");
-  if (!host) return null;
-  const port = Number(process.env.SMTP_PORT ?? 465);
-  const secure = process.env.SMTP_SECURE ? process.env.SMTP_SECURE === "true" : port === 465;
-  return nodemailer.createTransport({
-    host,
-    port,
-    secure,
-    ...(user && pass ? { auth: { user, pass } } : {}),
-    ...TIMEOUTS,
-  });
+function smtpConfig() {
+  const user = env("SMTP_USER", "SMTP_USERNAME", "SMTP_LOGIN", "EMAIL_USER", "EMAIL_USERNAME", "MAIL_USER", "MAIL_USERNAME");
+  const pass = env("SMTP_PASS", "SMTP_PASSWORD", "EMAIL_PASS", "EMAIL_PASSWORD", "MAIL_PASS", "MAIL_PASSWORD");
+  const host = env("SMTP_HOST", "EMAIL_HOST", "MAIL_HOST") || DEFAULT_SMTP_HOST;
+  const port = Number(env("SMTP_PORT", "EMAIL_PORT", "MAIL_PORT")) || 465;
+  return { user, pass, host, port };
+}
+
+const TIMEOUTS = { connectionTimeout: 10_000, greetingTimeout: 10_000, socketTimeout: 20_000 };
+
+type Transport = ReturnType<typeof nodemailer.createTransport>;
+type Mail = Parameters<Transport["sendMail"]>[0];
+
+function smtpTransport(host: string, port: number, user: string, pass: string) {
+  // Port 465 speaks TLS from the first byte; every other port starts plain and upgrades with STARTTLS.
+  return nodemailer.createTransport({ host, port, secure: port === 465, auth: { user, pass }, ...TIMEOUTS });
 }
 
 /** Direct delivery to the recipient domain's MX servers, best priority first. */
@@ -124,10 +135,8 @@ async function mxTransports(recipient: string) {
   );
 }
 
-type Mail = Parameters<ReturnType<typeof nodemailer.createTransport>["sendMail"]>[0];
-
 /** Machine-readable failure reasons, returned to the browser so a failing setup can be diagnosed from devtools. */
-type FailureReason = "not_configured" | "auth_failed" | "send_failed";
+type FailureReason = "not_configured" | "auth_failed" | "sender_rejected" | "connection_failed" | "send_failed";
 
 class DeliveryError extends Error {
   constructor(
@@ -138,43 +147,57 @@ class DeliveryError extends Error {
   }
 }
 
-/** Tries authenticated SMTP first, then direct MX delivery. Throws only when every route failed. */
-async function deliver(mail: Mail, recipient: string) {
+function classify(error: unknown): FailureReason {
+  const e = error as { code?: string; responseCode?: number; command?: string };
+  if (e.code === "EAUTH" || e.responseCode === 535 || e.responseCode === 534) return "auth_failed";
+  if (e.code === "EENVELOPE" || (e.command === "MAIL FROM" && (e.responseCode ?? 0) >= 500)) return "sender_rejected";
+  if (["ETIMEDOUT", "ECONNECTION", "ESOCKET", "EDNS", "ECONNREFUSED", "ECONNRESET", "ETLS"].includes(e.code ?? ""))
+    return "connection_failed";
+  return "send_failed";
+}
+
+const errorText = (error: unknown) => (error instanceof Error ? error.message : String(error)).slice(0, 300);
+
+/** Tries authenticated SMTP (both submission ports), then direct MX delivery off Vercel. */
+async function deliver(mail: Omit<Mail, "from">, recipient: string) {
   const errors: string[] = [];
-  let reason: FailureReason = "send_failed";
-  const attempt = async (transport: ReturnType<typeof nodemailer.createTransport>, label: string) => {
+  let reason = "send_failed" as FailureReason;
+  const attempt = async (transport: Transport, message: Mail, label: string) => {
     try {
-      await transport.sendMail(mail);
+      await transport.sendMail(message);
       return true;
     } catch (error) {
-      if ((error as { code?: string }).code === "EAUTH") reason = "auth_failed";
-      errors.push(`${label}: ${error instanceof Error ? error.message : String(error)}`);
+      reason = classify(error);
+      errors.push(`${label}: ${errorText(error)}`);
       return false;
     } finally {
       transport.close();
     }
   };
 
-  const smtp = smtpTransport();
-  if (smtp && (await attempt(smtp, "smtp"))) return;
-  if (!smtp) {
-    errors.push("smtp: SMTP_USER/SMTP_PASS are not configured");
+  const { user, pass, host, port } = smtpConfig();
+  if (user && pass) {
+    const from = { name: "Manifest Website", address: user };
+    for (const p of [port, port === 465 ? 587 : 465]) {
+      if (await attempt(smtpTransport(host, p, user, pass), { ...mail, from }, `smtp ${host}:${p}`)) return;
+      // A wrong password or refused sender fails the same way on every port, so stop there.
+      if (reason === "auth_failed" || reason === "sender_rejected") break;
+    }
+  } else {
+    errors.push(`smtp: missing ${[!user && "SMTP_USER", !pass && "SMTP_PASS"].filter(Boolean).join(" and ")}`);
     reason = "not_configured";
   }
 
-  // Vercel blocks outbound port 25, so direct MX delivery can only hang there.
-  if (process.env.VERCEL) {
-    errors.push("mx: skipped, outbound port 25 is blocked on Vercel");
-    throw new DeliveryError(errors.join(" | "), reason);
-  }
+  if (process.env.VERCEL) throw new DeliveryError(errors.join(" | "), reason);
 
+  const from = { name: "Manifest Website", address: user || recipient };
   for (const transport of await mxTransports(recipient)) {
-    if (await attempt(transport, "mx")) return;
+    if (await attempt(transport, { ...mail, from }, "mx")) return;
   }
   throw new DeliveryError(errors.join(" | "), reason);
 }
 
-function buildMessage(e: Enquiry, meta: { ip: string; sentAt: string }) {
+function buildMessage(e: Enquiry, meta: { sentAt: string }) {
   const rows: [string, string][] = [
     ["Name", e.name],
     ["Email", e.email],
@@ -201,6 +224,23 @@ function buildMessage(e: Enquiry, meta: { ip: string; sentAt: string }) {
   return { text, html };
 }
 
+/** Configuration check for the running deployment. Shows which settings exist, never their values. */
+export async function GET() {
+  await connection(); // read the settings at request time, not frozen into the build
+  const { user, pass, host, port } = smtpConfig();
+  return Response.json(
+    {
+      smtpUser: user ? user.replace(/^(.).*(@.*)$/, "$1***$2") : null,
+      smtpPassSet: Boolean(pass),
+      smtpHost: host,
+      smtpPort: port,
+      recipient: env("CONTACT_TO") || DEFAULT_RECIPIENT,
+      deployment: process.env.VERCEL_ENV ?? "local",
+    },
+    { headers: { "Cache-Control": "no-store" } },
+  );
+}
+
 export async function POST(request: Request) {
   const ip = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ?? "anonymous";
   if (rateLimited(ip)) {
@@ -218,21 +258,18 @@ export async function POST(request: Request) {
   }
 
   // Honeypot: real visitors never see or fill this field, so bots get a silent success.
-  if (body && typeof body === "object" && typeof (body as Record<string, unknown>).website === "string" && (body as Record<string, string>).website.trim()) {
-    return Response.json({ ok: true });
-  }
+  const honeypot = body && typeof body === "object" ? (body as Record<string, unknown>).website : undefined;
+  if (typeof honeypot === "string" && honeypot.trim()) return Response.json({ ok: true });
 
   const enquiry = parseEnquiry(body);
   if (!enquiry) return Response.json({ error: "Please check your details and try again." }, { status: 400 });
 
-  const to = process.env.CONTACT_TO || DEFAULT_RECIPIENT;
-  const from = process.env.CONTACT_FROM || process.env.SMTP_USER || DEFAULT_RECIPIENT;
-  const { text, html } = buildMessage(enquiry, { ip, sentAt: new Date().toUTCString() });
+  const to = env("CONTACT_TO") || DEFAULT_RECIPIENT;
+  const { text, html } = buildMessage(enquiry, { sentAt: new Date().toUTCString() });
 
   try {
     await deliver(
       {
-        from: { name: "Manifest Website", address: from },
         to,
         replyTo: { name: enquiry.name, address: enquiry.email },
         subject: `New enquiry: ${enquiry.name} — ${enquiry.interest}`.slice(0, 200),
@@ -243,11 +280,14 @@ export async function POST(request: Request) {
     );
   } catch (error) {
     // Keep the enquiry in the server log so it can be recovered even when no mail route works.
-    console.error("[contact] Failed to send enquiry email:", error instanceof Error ? error.message : error);
+    console.error("[contact] Failed to send enquiry email:", errorText(error));
     console.error("[contact] Undelivered enquiry:", JSON.stringify(enquiry));
     const reason: FailureReason = error instanceof DeliveryError ? error.reason : "send_failed";
-    return Response.json({ error: "We couldn't send your request. Please try again.", reason }, { status: 502 });
+    return Response.json(
+      { error: "We couldn't send your request. Please try again.", reason, detail: errorText(error) },
+      { status: 502, headers: { "Cache-Control": "no-store" } },
+    );
   }
 
-  return Response.json({ ok: true });
+  return Response.json({ ok: true }, { headers: { "Cache-Control": "no-store" } });
 }

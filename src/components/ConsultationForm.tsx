@@ -69,6 +69,8 @@ export function ConsultationForm({
         }),
       });
       if (!response.ok) {
+        const info = await response.json().catch(() => null);
+        console.warn("[contact] Submission failed", response.status, info);
         setError(response.status === 429 ? "limited" : "failed");
         return;
       }
