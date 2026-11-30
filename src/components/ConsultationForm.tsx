@@ -21,29 +21,50 @@ export function ConsultationForm({
   variant = "default",
   interests = consultationInterests,
 }: ConsultationFormProps) {
-  const { tr } = useLang();
+  const { tr, lang } = useLang();
   const [sent, setSent] = useState(false);
+  const [sending, setSending] = useState(false);
+  const [error, setError] = useState<"failed" | "limited" | null>(null);
   const dark = tone === "dark";
   const plan = variant === "plan";
   const field = `field ${dark ? "field-dark" : ""}`;
   const label = `block text-sm font-semibold ${dark ? "text-champagne" : "text-olive-deep"}`;
 
-  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const data = new FormData(event.currentTarget);
-    const lines = [
-      "Hi Manifest, I would like a free consultation.",
-      `Name: ${data.get("name")}`,
-      `Email: ${data.get("email")}`,
-      `Phone: ${data.get("phone")}`,
-    ];
-    const country = String(data.get("country") ?? "").trim();
-    if (country) lines.push(`Country of residence: ${country}`);
-    lines.push(`Interested in: ${data.get("interest")}`);
-    const message = String(data.get("message") ?? "").trim();
-    if (message) lines.push(`Message: ${message}`);
-    window.open(whatsappLink(lines.join("\n")), "_blank", "noopener,noreferrer");
-    setSent(true);
+    if (sending) return;
+    const form = event.currentTarget;
+    const data = new FormData(form);
+    const value = (name: string) => String(data.get(name) ?? "").trim();
+    setSending(true);
+    setError(null);
+    try {
+      const response = await fetch("/api/contact/", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name: value("name"),
+          email: value("email"),
+          phone: value("phone"),
+          country: value("country"),
+          interest: value("interest"),
+          message: value("message"),
+          website: value("website"), // honeypot, left empty by real visitors
+          language: lang,
+          page: window.location.pathname,
+        }),
+      });
+      if (!response.ok) {
+        setError(response.status === 429 ? "limited" : "failed");
+        return;
+      }
+      form.reset();
+      setSent(true);
+    } catch {
+      setError("failed");
+    } finally {
+      setSending(false);
+    }
   }
 
   if (sent) {
@@ -52,19 +73,17 @@ export function ConsultationForm({
         <CheckCircle2 className="size-10 text-champagne" strokeWidth={1.4} />
         <h3 className="text-2xl">{tr("Thank you — we'll be in touch shortly.")}</h3>
         <p className={`max-w-md text-sm leading-relaxed ${dark ? "text-ivory/70" : "text-ink-soft/80"}`}>
-          <Rich
-            slots={{
-              email: (
-                <a href={`mailto:${site.email}`} className="underline decoration-champagne underline-offset-4">
-                  <bdi dir="ltr">{site.email}</bdi>
-                </a>
-              ),
-              phone: <bdi dir="ltr">{site.phoneDisplay}</bdi>,
-            }}
-          >
-            {"Your request has been prepared in WhatsApp. If it didn't open, email us at {email} or call {phone}."}
-          </Rich>
+          {tr("Your request has been sent to our team. An adviser will reply within one working day.")}{" "}
+          <Rich slots={{ phone: <bdi dir="ltr">{site.phoneDisplay}</bdi> }}>{"Need an answer sooner? Call us on {phone}."}</Rich>
         </p>
+        <a
+          href={whatsappLink("Hi Manifest, I have just sent a consultation request through your website.")}
+          target="_blank"
+          rel="noopener noreferrer"
+          className={`btn ${dark ? "btn-champagne" : "btn-olive"}`}
+        >
+          {tr("Message us on WhatsApp")}
+        </a>
         <button type="button" onClick={() => setSent(false)} className={`btn ${dark ? "btn-ghost-light" : "btn-ghost-dark"}`}>
           {tr("Send another request")}
         </button>
@@ -74,6 +93,11 @@ export function ConsultationForm({
 
   return (
     <form onSubmit={handleSubmit} className="grid gap-7 sm:grid-cols-2">
+      {/* Honeypot: hidden from people, tempting to bots. */}
+      <div aria-hidden="true" className="absolute -start-[9999px] h-0 w-0 overflow-hidden">
+        <label htmlFor="cf-website">Website</label>
+        <input id="cf-website" name="website" type="text" tabIndex={-1} autoComplete="off" />
+      </div>
       <div>
         <label htmlFor="cf-name" className={label}>
           {tr("Full name")}
@@ -155,14 +179,43 @@ export function ConsultationForm({
           {tr("I agree to Manifest contacting me about my enquiry.")}
         </label>
       )}
+      {error && (
+        <p
+          role="alert"
+          className={`border-s-2 border-champagne ps-4 text-sm leading-relaxed sm:col-span-2 ${dark ? "text-ivory" : "text-olive-deep"}`}
+        >
+          {error === "limited" ? (
+            tr("Too many requests. Please wait a few minutes and try again.")
+          ) : (
+            <Rich
+              slots={{
+                email: (
+                  <a href={`mailto:${site.email}`} className="underline decoration-champagne underline-offset-4">
+                    <bdi dir="ltr">{site.email}</bdi>
+                  </a>
+                ),
+                phone: <bdi dir="ltr">{site.phoneDisplay}</bdi>,
+              }}
+            >
+              {"We couldn't send your request. Please try again, or email us at {email} or call {phone}."}
+            </Rich>
+          )}
+        </p>
+      )}
       <div className="flex flex-col gap-4 sm:col-span-2 sm:flex-row sm:items-center sm:justify-between">
         <p className={`text-xs ${dark ? "text-ivory/60" : "text-ink-soft/70"}`}>
           {plan
             ? tr("Confidential · No obligation · Reply within one working day")
             : tr("Confidential · No obligation · Dubai-based experts")}
         </p>
-        <button type="submit" className={`btn ${dark ? "btn-champagne" : "btn-olive"}`}>
-          {plan ? tr("Get my free setup plan") : tr("Request consultation")} <ArrowUpRight className="size-4 rtl:-scale-x-100" />
+        <button
+          type="submit"
+          disabled={sending}
+          aria-busy={sending}
+          className={`btn ${dark ? "btn-champagne" : "btn-olive"} disabled:cursor-wait disabled:opacity-70`}
+        >
+          {sending ? tr("Sending…") : plan ? tr("Get my free setup plan") : tr("Request consultation")}{" "}
+          <ArrowUpRight className="size-4 rtl:-scale-x-100" />
         </button>
       </div>
     </form>

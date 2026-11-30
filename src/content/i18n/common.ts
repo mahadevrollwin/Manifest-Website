@@ -91,8 +91,15 @@ export const commonAr: Record<string, string> = {
 
   // Shared: consultation form
   "Thank you — we'll be in touch shortly.": "شكرًا لك — سنتواصل معك قريبًا.",
-  "Your request has been prepared in WhatsApp. If it didn't open, email us at {email} or call {phone}.":
-    "تم تجهيز طلبك على واتساب. إذا لم يفتح، راسلنا على {email} أو اتصل على {phone}.",
+  "Your request has been sent to our team. An adviser will reply within one working day.":
+    "تم إرسال طلبك إلى فريقنا. سيردّ عليك أحد المستشارين خلال يوم عمل واحد.",
+  "Need an answer sooner? Call us on {phone}.": "تحتاج إلى رد أسرع؟ اتصل بنا على {phone}.",
+  "We couldn't send your request. Please try again, or email us at {email} or call {phone}.":
+    "تعذّر إرسال طلبك. يُرجى المحاولة مرة أخرى، أو راسلنا على {email} أو اتصل على {phone}.",
+  "Too many requests. Please wait a few minutes and try again.":
+    "عدد الطلبات كبير. يُرجى الانتظار بضع دقائق ثم المحاولة مرة أخرى.",
+  "Sending…": "جارٍ الإرسال…",
+  "Message us on WhatsApp": "راسلنا عبر واتساب",
   "Send another request": "إرسال طلب آخر",
   "Full name": "الاسم الكامل",
   "Your name": "اسمك",
