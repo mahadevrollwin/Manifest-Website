@@ -89,12 +89,19 @@ export function ConsultationForm({
 
   if (sent) {
     return (
-      <div role="status" aria-live="polite" className={`flex flex-col items-start gap-5 py-6 ${dark ? "text-ivory" : "text-olive-deep"}`}>
-        <CheckCircle2 className="size-10 text-champagne" strokeWidth={1.4} />
-        <h3 className="text-2xl">{tr("Your message has been sent successfully!")}</h3>
-        <p className={`max-w-md text-sm leading-relaxed ${dark ? "text-ivory/70" : "text-ink-soft/80"}`}>
-          {tr("Thank you — we'll be in touch shortly.")}{" "}
-          {tr("Your request has been sent to our team. An adviser will reply within one working day.")}{" "}
+      <div
+        role="status"
+        aria-live="polite"
+        className={`flex flex-col items-start gap-5 border-s-[3px] border-champagne py-7 ps-6 pe-4 sm:ps-8 ${
+          dark ? "bg-olive-night/40 text-ivory" : "bg-olive-mist/50 text-olive-deep"
+        }`}
+      >
+        <span className="grid size-14 place-items-center rounded-full border border-champagne/60 bg-champagne/15">
+          <CheckCircle2 className="size-8 text-champagne" strokeWidth={1.5} />
+        </span>
+        <h3 className="text-2xl leading-snug sm:text-[1.75rem]">{tr("Thank you! Your inquiry has been sent successfully.")}</h3>
+        <p className={`max-w-md text-[0.95rem] leading-relaxed ${dark ? "text-ivory/75" : "text-ink-soft/85"}`}>
+          {tr("We will get back to you shortly.")}{" "}
           <Rich slots={{ phone: <bdi dir="ltr">{site.phoneDisplay}</bdi> }}>{"Need an answer sooner? Call us on {phone}."}</Rich>
         </p>
         <a

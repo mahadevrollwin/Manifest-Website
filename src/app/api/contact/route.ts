@@ -6,11 +6,16 @@ import nodemailer from "nodemailer";
  * Emails every "Get my free setup plan" / consultation form submission to the Manifest inbox.
  *
  * Delivery, in order:
- *   1. Authenticated SMTP with the mailbox login. Required on Vercel, which blocks outbound port 25.
- *      Tries the configured port first, then the other submission port (465 <-> 587) if the connection fails.
- *   2. Direct delivery to the recipient domain's own mail servers (MX) on port 25, only off Vercel.
+ *   1. Resend (HTTPS API), when RESEND_API_KEY is set. Recommended: works on Vercel with no mail ports.
+ *   2. Authenticated SMTP with the mailbox login. Tries the configured port first, then the other
+ *      submission port (465 <-> 587) if the connection fails.
+ *   3. Direct delivery to the recipient domain's own mail servers (MX) on port 25, only off Vercel.
  *
  * Environment variables (set them in the hosting dashboard, then redeploy, since values are read at deploy time):
+ *   RESEND_API_KEY Resend API key (re_...)
+ *   RESEND_FROM    sender on a domain verified in Resend, e.g. "Manifest Website <noreply@manifestbizz.com>".
+ *                  Defaults to Resend's sandbox sender onboarding@resend.dev, which can only email the
+ *                  Resend account owner until a domain is verified.
  *   SMTP_USER      mailbox login, e.g. info@manifestbizz.com   (aliases: SMTP_USERNAME, EMAIL_USER, MAIL_USER)
  *   SMTP_PASS      mailbox password                           (aliases: SMTP_PASSWORD, EMAIL_PASS, MAIL_PASSWORD)
  *   SMTP_HOST      default smtp.hostinger.com
@@ -161,10 +166,64 @@ function classify(error: unknown): FailureReason {
 
 const errorText = (error: unknown) => (error instanceof Error ? error.message : String(error)).slice(0, 300);
 
-/** Tries authenticated SMTP (both submission ports), then direct MX delivery off Vercel. */
+type ResendPayload = { to: string; replyTo: { name: string; address: string }; subject: string; text: string; html: string };
+
+/**
+ * Sends through Resend's HTTPS API, which works on any host (no mail ports involved).
+ * Until a domain is verified in Resend, its sandbox sender `onboarding@resend.dev` can only deliver to the
+ * Resend account owner's own address, so RESEND_FROM must be set to an address on a verified domain for
+ * info@manifestbizz.com to receive mail.
+ */
+async function sendWithResend(apiKey: string, mail: ResendPayload) {
+  const from = env("RESEND_FROM", "CONTACT_FROM") || "Manifest Website <onboarding@resend.dev>";
+  const base = env("RESEND_API_URL") || "https://api.resend.com";
+  let response: Response;
+  try {
+    response = await fetch(`${base}/emails`, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" },
+      body: JSON.stringify({
+        from,
+        to: [mail.to],
+        reply_to: `${mail.replyTo.name.replace(/[<>",]/g, "")} <${mail.replyTo.address}>`,
+        subject: mail.subject,
+        text: mail.text,
+        html: mail.html,
+      }),
+      signal: AbortSignal.timeout(20_000),
+    });
+  } catch (error) {
+    throw new DeliveryError(`resend: ${errorText(error)}`, "connection_failed");
+  }
+  if (response.ok) return;
+
+  const detail = (await response.text().catch(() => "")).slice(0, 300);
+  // 401/403: bad or restricted API key. 403/422 about domains or recipients: the From domain is not verified.
+  const unverified = /domain|verify|verified|testing emails|your own email/i.test(detail);
+  const reason: FailureReason =
+    unverified ? "sender_rejected" : response.status === 401 || response.status === 403 ? "auth_failed" : "send_failed";
+  throw new DeliveryError(`resend ${response.status}: ${detail}`, reason);
+}
+
+/** Resend first (when RESEND_API_KEY is set), then authenticated SMTP, then direct MX delivery off Vercel. */
 async function deliver(mail: Omit<Mail, "from">, recipient: string) {
-  const errors: string[] = [];
-  let reason = "send_failed" as FailureReason;
+  const resendKey = env("RESEND_API_KEY");
+  let resendError: DeliveryError | null = null;
+  if (resendKey) {
+    try {
+      const { to, replyTo, subject, text, html } = mail as Record<string, unknown>;
+      await sendWithResend(resendKey, { to: String(to), replyTo: replyTo as ResendPayload["replyTo"], subject: String(subject), text: String(text), html: String(html) });
+      return;
+    } catch (error) {
+      resendError = error instanceof DeliveryError ? error : new DeliveryError(errorText(error), "send_failed");
+      // Without an SMTP login there is nothing else to try, so report the Resend failure as it is.
+      const { user, pass } = smtpConfig();
+      if (!(user && pass)) throw resendError;
+    }
+  }
+
+  const errors: string[] = resendError ? [resendError.message] : [];
+  let reason = (resendError?.reason ?? "send_failed") as FailureReason;
   const attempt = async (transport: Transport, message: Mail, label: string) => {
     try {
       await transport.sendMail(message);
@@ -233,6 +292,8 @@ export async function GET() {
   const { user, pass, host, port } = smtpConfig();
   return Response.json(
     {
+      resendKeySet: Boolean(env("RESEND_API_KEY")),
+      resendFrom: env("RESEND_FROM", "CONTACT_FROM") || "Manifest Website <onboarding@resend.dev> (sandbox default)",
       smtpUser: user ? user.replace(/^(.).*(@.*)$/, "$1***$2") : null,
       smtpPassSet: Boolean(pass),
       smtpHost: host,
