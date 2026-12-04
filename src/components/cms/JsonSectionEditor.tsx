@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { publishCmsSection } from "@/lib/cms/actions";
 
 type Props = {
   sectionPath: string;
@@ -211,17 +212,12 @@ export function JsonSectionEditor({ sectionPath, sectionLabel }: Props) {
     setStatus("saving");
     setError("");
     try {
-      const res = await fetch("/api/cms/content/", {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ path: sectionPath, value }),
-      });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || "Save failed");
+      const data = await publishCmsSection(sectionPath, value);
+      if (!data.ok) throw new Error(data.error || "Save failed");
       setUpdatedAt(data.updatedAt || "");
       setStorage(data.storage || storage);
       setStatus("saved");
-      setTimeout(() => setStatus("idle"), 2000);
+      setTimeout(() => setStatus("idle"), 2500);
     } catch (e) {
       setError(e instanceof Error ? e.message : "Save failed");
       setStatus("error");
@@ -247,6 +243,12 @@ export function JsonSectionEditor({ sectionPath, sectionLabel }: Props) {
             )}
             {storage && <> · Storage: {storage}</>}
           </p>
+          {storage === "local" && (
+            <p className="mt-2 max-w-xl text-sm text-amber-900">
+              Local storage only works on your computer. On Vercel, create a <strong>Blob</strong> store (or Redis/KV)
+              so publishes survive and appear on the live site.
+            </p>
+          )}
         </div>
         <button
           type="button"

@@ -1,0 +1,18 @@
+import { connection } from "next/server";
+import { cmsStorageIsDurable, cmsStorageMode, loadCmsDocument } from "@/lib/cms/store";
+
+/** Public, non-sensitive health check for CMS storage (no secrets). */
+export async function GET() {
+  await connection();
+  const doc = await loadCmsDocument();
+  return Response.json(
+    {
+      storage: cmsStorageMode(),
+      durable: cmsStorageIsDurable(),
+      hasPublishedContent: doc.updatedAt !== new Date(0).toISOString(),
+      updatedAt: doc.updatedAt,
+      deployment: process.env.VERCEL_ENV ?? "local",
+    },
+    { headers: { "Cache-Control": "no-store" } },
+  );
+}

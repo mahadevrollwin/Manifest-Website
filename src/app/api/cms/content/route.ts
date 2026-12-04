@@ -1,8 +1,8 @@
 import { connection } from "next/server";
-import { revalidateTag } from "next/cache";
+import { revalidatePath, revalidateTag } from "next/cache";
 import { isCmsAuthenticated } from "@/lib/cms/auth";
 import { getAtPath, setAtPath } from "@/lib/cms/get";
-import { cmsStorageMode, loadCmsDocument, saveCmsDocument } from "@/lib/cms/store";
+import { cmsStorageIsDurable, cmsStorageMode, loadCmsDocument, saveCmsDocument } from "@/lib/cms/store";
 import type { CmsDocument } from "@/lib/cms/types";
 
 export const maxDuration = 30;
@@ -46,8 +46,29 @@ export async function PUT(request: Request) {
     return Response.json({ error: "Provide document or path+value" }, { status: 400 });
   }
 
-  const saved = await saveCmsDocument(next);
-  // Invalidate the public getCms() cache so the live site reflects this publish.
-  revalidateTag("cms", { expire: 0 });
-  return Response.json({ ok: true, updatedAt: saved.updatedAt, storage: cmsStorageMode() });
+  if (process.env.VERCEL && !cmsStorageIsDurable()) {
+    return Response.json(
+      {
+        error:
+          "CMS storage is not durable on Vercel. Create a Blob or Redis/KV store, redeploy, then publish again.",
+        storage: cmsStorageMode(),
+      },
+      { status: 503 },
+    );
+  }
+
+  try {
+    const saved = await saveCmsDocument(next);
+    revalidateTag("cms", { expire: 0 });
+    revalidatePath("/", "layout");
+    return Response.json({ ok: true, updatedAt: saved.updatedAt, storage: cmsStorageMode() });
+  } catch (error) {
+    return Response.json(
+      {
+        error: error instanceof Error ? error.message : "Save failed",
+        storage: cmsStorageMode(),
+      },
+      { status: 500 },
+    );
+  }
 }

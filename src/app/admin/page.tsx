@@ -1,28 +1,31 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { isCmsAuthenticated, cmsPasswordConfigured } from "@/lib/cms/auth";
-import { loadCmsDocument, cmsStorageMode } from "@/lib/cms/store";
+import { loadCmsDocument, cmsStorageIsDurable, cmsStorageMode } from "@/lib/cms/store";
 import { cmsAdminSections } from "@/lib/cms/sections";
 
 export default async function AdminDashboardPage() {
   if (!(await isCmsAuthenticated())) redirect("/admin/login/");
   const doc = await loadCmsDocument();
   const storage = cmsStorageMode();
+  const durable = cmsStorageIsDurable();
 
   return (
     <div className="space-y-8">
       <div>
         <h1 className="text-3xl text-olive-deep">Dashboard</h1>
         <p className="mt-2 max-w-2xl text-sm leading-relaxed text-ink-soft">
-          Edit any section, then click <strong>Publish changes</strong>. The public website reads this content on each
-          request, so visitors see updates without a new deployment.
+          Edit any section, then click <strong>Publish changes</strong>. Published content is stored durably and the
+          live site cache is invalidated so visitors see updates without a redeploy.
         </p>
       </div>
 
       <dl className="grid gap-4 sm:grid-cols-3">
         <div className="border border-olive-deep/10 bg-white p-4">
           <dt className="text-xs tracking-wide text-ink-soft uppercase">Storage</dt>
-          <dd className="mt-1 font-semibold">{storage === "blob" ? "Vercel Blob (live)" : "Local .data file"}</dd>
+          <dd className="mt-1 font-semibold">
+            {storage === "blob" ? "Vercel Blob (live)" : storage === "redis" ? "Redis / KV (live)" : "Local only"}
+          </dd>
         </div>
         <div className="border border-olive-deep/10 bg-white p-4">
           <dt className="text-xs tracking-wide text-ink-soft uppercase">Last publish</dt>
@@ -36,10 +39,18 @@ export default async function AdminDashboardPage() {
         </div>
       </dl>
 
+      {!durable && (
+        <p className="border border-amber-700/30 bg-amber-50 p-4 text-sm text-amber-950">
+          <strong>Live site publishes will not stick yet.</strong> In your Vercel project go to{" "}
+          <strong>Storage → Create → Blob</strong> (recommended). Vercel adds <code>BLOB_READ_WRITE_TOKEN</code>{" "}
+          automatically. Redeploy, then publish again from this CMS. Alternatively create a Redis/KV store (
+          <code>KV_REST_API_URL</code> + <code>KV_REST_API_TOKEN</code>).
+        </p>
+      )}
+
       {!cmsPasswordConfigured() && (
         <p className="border border-amber-700/30 bg-amber-50 p-4 text-sm text-amber-950">
-          Add <code>CMS_PASSWORD</code> (and ideally <code>CMS_SECRET</code>) in Vercel env vars. For image uploads and
-          durable storage on Vercel, also add a <code>BLOB_READ_WRITE_TOKEN</code> from the Vercel Blob store.
+          Add <code>CMS_PASSWORD</code> (and <code>CMS_SECRET</code>) in Vercel env vars.
         </p>
       )}
 
