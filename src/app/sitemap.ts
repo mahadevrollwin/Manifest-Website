@@ -2,36 +2,61 @@ import type { MetadataRoute } from "next";
 import { postPath, posts } from "@/content/posts";
 import { site } from "@/content/site";
 
-const routes = [
-  "/",
-  "/about-manifest-business-setup-experts/",
-  "/services/",
-  "/services/company-formation-in-dubai-experts/",
-  "/services/pro-services-dubai/",
-  "/services/visa-services-dubai/",
-  "/services/accounting-bookkeeping/",
-  "/dubai-mainland/",
-  "/dubai-free-zone-business-setup/",
-  "/dubai-offshore-company-formation/",
-  "/services/attestation-translation-dubai/",
-  "/banking/",
-  "/faqs/",
-  "/dubai-business-setup-blog/",
-  "/contact-us/",
+/**
+ * Last significant content update for static marketing pages.
+ * Bump this when homepage/services/about copy or structure changes meaningfully.
+ * (Do not use `new Date()` — Google expects verifiable content dates.)
+ */
+const SITE_LASTMOD = "2026-12-04T13:16:19+00:00";
+
+type StaticRoute = {
+  path: string;
+  priority: number;
+  changeFrequency?: MetadataRoute.Sitemap[number]["changeFrequency"];
+};
+
+/** Primary indexable routes (priority ≥ 0.8). */
+const primaryRoutes: StaticRoute[] = [
+  { path: "/", priority: 1 },
+  { path: "/services/", priority: 0.8 },
+  { path: "/services/company-formation-in-dubai-experts/", priority: 0.8 },
+  { path: "/services/pro-services-dubai/", priority: 0.8 },
+  { path: "/services/visa-services-dubai/", priority: 0.8 },
+  { path: "/services/accounting-bookkeeping/", priority: 0.8 },
+  { path: "/banking/", priority: 0.8 },
+  { path: "/dubai-mainland/", priority: 0.8 },
+  { path: "/dubai-free-zone-business-setup/", priority: 0.8 },
+  { path: "/about-manifest-business-setup-experts/", priority: 0.8 },
+  { path: "/faqs/", priority: 0.8 },
+  { path: "/dubai-business-setup-blog/", priority: 0.8 },
+  { path: "/contact-us/", priority: 0.8 },
 ];
 
+/** Secondary service pages. */
+const secondaryRoutes: StaticRoute[] = [
+  { path: "/dubai-offshore-company-formation/", priority: 0.64 },
+  { path: "/services/attestation-translation-dubai/", priority: 0.64 },
+];
+
+function entry(path: string, priority: number, lastModified: string, changeFrequency: MetadataRoute.Sitemap[number]["changeFrequency"]): MetadataRoute.Sitemap[number] {
+  return {
+    url: `${site.url}${path}`,
+    lastModified,
+    changeFrequency,
+    priority,
+  };
+}
+
+function toLastmod(date: string): string {
+  if (/^\d{4}-\d{2}-\d{2}$/.test(date)) return `${date}T00:00:00+00:00`;
+  return date;
+}
+
 export default function sitemap(): MetadataRoute.Sitemap {
+  // Indexable public URLs only — /admin and /ai-assistant are noindex and omitted.
   return [
-    ...routes.map((path) => ({
-      url: `${site.url}${path}`,
-      changeFrequency: "monthly" as const,
-      priority: path === "/" ? 1 : 0.8,
-    })),
-    ...posts.map((post) => ({
-      url: `${site.url}${postPath(post)}`,
-      lastModified: post.date,
-      changeFrequency: "yearly" as const,
-      priority: 0.6,
-    })),
+    ...primaryRoutes.map((r) => entry(r.path, r.priority, SITE_LASTMOD, r.changeFrequency ?? "monthly")),
+    ...posts.map((post) => entry(postPath(post), 0.8, toLastmod(post.date), "yearly")),
+    ...secondaryRoutes.map((r) => entry(r.path, r.priority, SITE_LASTMOD, r.changeFrequency ?? "monthly")),
   ];
 }
