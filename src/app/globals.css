@@ -100,6 +100,27 @@
   }
 }
 
+/* Safari paints a giant play overlay when muted autoplay is blocked (e.g. Low Power Mode).
+   Keep the hero decorative: never show native media chrome on the background video. */
+.hero-video {
+  -webkit-appearance: none;
+}
+.hero-video::-webkit-media-controls {
+  display: none !important;
+  -webkit-appearance: none;
+}
+.hero-video::-webkit-media-controls-start-playback-button {
+  display: none !important;
+  -webkit-appearance: none;
+  opacity: 0 !important;
+  pointer-events: none !important;
+  width: 0 !important;
+  height: 0 !important;
+}
+.hero-video::-webkit-media-controls-enclosure {
+  display: none !important;
+}
+
 @layer components {
   .container-luxe {
     width: 100%;
