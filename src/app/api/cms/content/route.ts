@@ -1,5 +1,5 @@
 import { connection } from "next/server";
-import { revalidatePath, revalidateTag } from "next/cache";
+import { revalidatePath, revalidateTag, updateTag } from "next/cache";
 import { isCmsAuthenticated } from "@/lib/cms/auth";
 import { getAtPath, setAtPath } from "@/lib/cms/get";
 import { cmsStorageCanWrite, cmsStorageMode, loadCmsDocument, saveCmsDocument } from "@/lib/cms/store";
@@ -50,7 +50,7 @@ export async function PUT(request: Request) {
     return Response.json(
       {
         error:
-          "Publishing needs BLOB_READ_WRITE_TOKEN (Vercel Blob) or CMS_GITHUB_TOKEN (GitHub PAT with Contents write). Add one, redeploy, then publish again.",
+          "Publishing needs CMS_SECRET (sealed GitHub writes) or BLOB_READ_WRITE_TOKEN / CMS_GITHUB_TOKEN. Redeploy after setting env, then publish again.",
         storage: cmsStorageMode(),
       },
       { status: 503 },
@@ -59,8 +59,14 @@ export async function PUT(request: Request) {
 
   try {
     const saved = await saveCmsDocument(next);
-    revalidateTag("cms", { expire: 0 });
+    // Bust any residual caches; public pages also read CMS at request time.
+    try {
+      updateTag("cms");
+    } catch {
+      revalidateTag("cms", { expire: 0 });
+    }
     revalidatePath("/", "layout");
+    revalidatePath("/");
     return Response.json({ ok: true, updatedAt: saved.updatedAt, storage: cmsStorageMode() });
   } catch (error) {
     return Response.json(

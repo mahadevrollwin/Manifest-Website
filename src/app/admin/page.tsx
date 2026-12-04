@@ -50,12 +50,9 @@ export default async function AdminDashboardPage() {
 
       {!canPublish && (
         <p className="border border-amber-700/30 bg-amber-50 p-4 text-sm text-amber-950">
-          <strong>Publishing is not enabled yet on this deployment.</strong> Do one of the following, then redeploy:
-          <br />
-          1. Vercel → <strong>Storage → Create → Blob</strong> (adds <code>BLOB_READ_WRITE_TOKEN</code>), or
-          <br />
-          2. Add <code>CMS_GITHUB_TOKEN</code> = a GitHub fine-grained PAT with <strong>Contents: Read and write</strong>{" "}
-          on this repository.
+          <strong>Publishing is not enabled yet on this deployment.</strong> Ensure <code>CMS_SECRET</code> is set in
+          Vercel (used to unlock GitHub cms-data writes), or add <code>BLOB_READ_WRITE_TOKEN</code> /{" "}
+          <code>CMS_GITHUB_TOKEN</code>, then redeploy.
         </p>
       )}
 

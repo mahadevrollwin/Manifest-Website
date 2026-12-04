@@ -11,7 +11,7 @@ export type PublishResult =
   | { ok: false; error: string; storage: ReturnType<typeof cmsStorageMode> };
 
 const WRITE_SETUP_ERROR =
-  "Publishing needs durable write access. Easiest: Vercel → Storage → Create Blob (adds BLOB_READ_WRITE_TOKEN). Or add CMS_GITHUB_TOKEN (GitHub PAT with Contents read/write on this repo). Then redeploy and publish again.";
+  "Publishing needs durable write access. Ensure CMS_SECRET matches the value used to seal the GitHub credential (or set CMS_GITHUB_TOKEN / BLOB_READ_WRITE_TOKEN), then redeploy.";
 
 /**
  * Saves CMS content and immediately expires the public `getCms()` cache.
@@ -36,9 +36,10 @@ export async function publishCmsSection(path: string, value: unknown): Promise<P
     const current = await loadCmsDocument();
     const next = setAtPath(current, path, value);
     const saved = await saveCmsDocument(next);
-    // Force the next public getCms() read to load from storage (no stale shell).
+    // Expire any residual caches; public pages also read CMS at request time.
     updateTag("cms");
     revalidatePath("/", "layout");
+    revalidatePath("/");
     return { ok: true, updatedAt: saved.updatedAt, storage: cmsStorageMode() };
   } catch (error) {
     return {
@@ -64,6 +65,7 @@ export async function publishCmsDocument(document: CmsDocument): Promise<Publish
     const saved = await saveCmsDocument(document);
     updateTag("cms");
     revalidatePath("/", "layout");
+    revalidatePath("/");
     return { ok: true, updatedAt: saved.updatedAt, storage: cmsStorageMode() };
   } catch (error) {
     return {

@@ -1,16 +1,13 @@
-import { cacheTag, cacheLife } from "next/cache";
+import { connection } from "next/server";
 import { loadCmsDocument } from "./store";
 import type { CmsDocument, CmsServicePage, CmsSite } from "./types";
 
 /**
- * Published CMS document. Tagged so a Publish (`updateTag("cms")`) refreshes the live site
- * without a redeploy.
+ * Published CMS document — always loaded at request time so admin publishes
+ * show on the live site without waiting on ISR / tag cache.
  */
 export async function getCms(): Promise<CmsDocument> {
-  "use cache";
-  cacheTag("cms");
-  // Keep a short life as a safety net if a tag invalidation is missed.
-  cacheLife({ stale: 60, revalidate: 60, expire: 3600 });
+  await connection();
   return loadCmsDocument();
 }
 

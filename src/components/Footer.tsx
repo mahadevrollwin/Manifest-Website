@@ -1,11 +1,13 @@
+"use client";
+
 import Link from "next/link";
 import { Logo } from "./Logo";
 import { buildSocialLinks } from "./socialLinks";
 import { LangScope, T } from "./T";
-import { getCmsSite } from "@/lib/cms/get";
+import { useCmsSite } from "./cms/SiteProvider";
 
-export async function Footer() {
-  const site = await getCmsSite();
+export function Footer() {
+  const site = useCmsSite();
   const socialLinks = buildSocialLinks(site.social);
 
   return (

@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from "next";
+import { Suspense } from "react";
 import { Noto_Sans_Arabic, Plus_Jakarta_Sans } from "next/font/google";
 import "./globals.css";
 import { Header } from "@/components/Header";
@@ -9,6 +10,8 @@ import { Footer } from "@/components/Footer";
 import { WhatsAppFloat } from "@/components/WhatsAppFloat";
 import { SiteProvider } from "@/components/cms/SiteProvider";
 import { getCmsSite } from "@/lib/cms/get";
+import { buildDefaultCmsDocument } from "@/lib/cms/defaults";
+import type { CmsSite } from "@/lib/cms/types";
 
 const jakarta = Plus_Jakarta_Sans({
   variable: "--font-jakarta",
@@ -48,8 +51,7 @@ export const viewport: Viewport = {
   themeColor: "#1d2316",
 };
 
-export default async function RootLayout({ children }: LayoutProps<"/">) {
-  const site = await getCmsSite();
+function Shell({ site, children }: { site: CmsSite; children: React.ReactNode }) {
   const organizationJsonLd = {
     "@context": "https://schema.org",
     "@type": "ProfessionalService",
@@ -68,29 +70,42 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
   };
 
   return (
+    <SiteProvider site={site}>
+      <LangSync />
+      <a
+        href="#main"
+        className="sr-only z-[60] bg-champagne px-4 py-2 text-ink focus:not-sr-only focus:fixed focus:top-3 focus:start-3"
+      >
+        <T>Skip to content</T>
+      </a>
+      <HideOnAssistant>
+        <Header />
+      </HideOnAssistant>
+      <main id="main">{children}</main>
+      <HideOnAssistant>
+        <Footer />
+        <WhatsAppFloat />
+      </HideOnAssistant>
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(organizationJsonLd) }}
+      />
+    </SiteProvider>
+  );
+}
+
+async function CmsShell({ children }: { children: React.ReactNode }) {
+  const site = await getCmsSite();
+  return <Shell site={site}>{children}</Shell>;
+}
+
+export default function RootLayout({ children }: LayoutProps<"/">) {
+  return (
     <html lang="en" className={`${jakarta.variable} ${notoArabic.variable} antialiased`}>
       <body className="min-h-svh">
-        <SiteProvider site={site}>
-          <LangSync />
-          <a
-            href="#main"
-            className="sr-only z-[60] bg-champagne px-4 py-2 text-ink focus:not-sr-only focus:fixed focus:top-3 focus:start-3"
-          >
-            <T>Skip to content</T>
-          </a>
-          <HideOnAssistant>
-            <Header />
-          </HideOnAssistant>
-          <main id="main">{children}</main>
-          <HideOnAssistant>
-            <Footer />
-            <WhatsAppFloat />
-          </HideOnAssistant>
-          <script
-            type="application/ld+json"
-            dangerouslySetInnerHTML={{ __html: JSON.stringify(organizationJsonLd) }}
-          />
-        </SiteProvider>
+        <Suspense fallback={<Shell site={buildDefaultCmsDocument().site}>{children}</Shell>}>
+          <CmsShell>{children}</CmsShell>
+        </Suspense>
       </body>
     </html>
   );

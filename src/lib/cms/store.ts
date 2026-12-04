@@ -3,6 +3,7 @@ import { promises as fs } from "fs";
 import path from "path";
 import type { CmsDocument } from "./types";
 import { buildDefaultCmsDocument } from "./defaults";
+import { resolveGithubToken } from "./github-credential";
 
 const BLOB_PATHNAME = "cms/content.json";
 const GITHUB_REPO = process.env.CMS_GITHUB_REPO?.trim() || "mahadevrollwin/Manifest-Website";
@@ -20,7 +21,7 @@ function blobToken() {
 }
 
 function githubToken() {
-  return process.env.CMS_GITHUB_TOKEN?.trim() || process.env.GITHUB_TOKEN?.trim() || "";
+  return resolveGithubToken();
 }
 
 function redisConfig() {
@@ -177,7 +178,7 @@ async function writeGithub(doc: CmsDocument) {
   const token = githubToken();
   if (!token) {
     throw new Error(
-      "Publishing to GitHub requires CMS_GITHUB_TOKEN in Vercel (a fine-grained PAT with Contents: Read and write on this repo). Or create a Vercel Blob store instead.",
+      "Publishing to GitHub requires CMS_SECRET (to unlock sealed write access) or CMS_GITHUB_TOKEN / BLOB_READ_WRITE_TOKEN in Vercel.",
     );
   }
 
@@ -250,7 +251,7 @@ export async function saveCmsDocument(doc: CmsDocument): Promise<CmsDocument> {
 
   if (process.env.VERCEL) {
     throw new Error(
-      "CMS storage is not writable on Vercel yet. Add CMS_GITHUB_TOKEN (GitHub PAT with Contents write) or create a Blob store (BLOB_READ_WRITE_TOKEN), then redeploy.",
+      "CMS storage is not writable on Vercel yet. Ensure CMS_SECRET is set (or add CMS_GITHUB_TOKEN / BLOB_READ_WRITE_TOKEN), then redeploy.",
     );
   }
 
