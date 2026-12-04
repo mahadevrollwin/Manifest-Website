@@ -3,12 +3,15 @@
 import { updateTag, revalidatePath } from "next/cache";
 import { isCmsAuthenticated } from "./auth";
 import { setAtPath } from "./get";
-import { cmsStorageIsDurable, cmsStorageMode, loadCmsDocument, saveCmsDocument } from "./store";
+import { cmsStorageCanWrite, cmsStorageMode, loadCmsDocument, saveCmsDocument } from "./store";
 import type { CmsDocument } from "./types";
 
 export type PublishResult =
   | { ok: true; updatedAt: string; storage: ReturnType<typeof cmsStorageMode> }
   | { ok: false; error: string; storage: ReturnType<typeof cmsStorageMode> };
+
+const WRITE_SETUP_ERROR =
+  "Publishing needs durable write access. Easiest: Vercel → Storage → Create Blob (adds BLOB_READ_WRITE_TOKEN). Or add CMS_GITHUB_TOKEN (GitHub PAT with Contents read/write on this repo). Then redeploy and publish again.";
 
 /**
  * Saves CMS content and immediately expires the public `getCms()` cache.
@@ -21,11 +24,10 @@ export async function publishCmsSection(path: string, value: unknown): Promise<P
   if (!path) {
     return { ok: false, error: "Missing path", storage: cmsStorageMode() };
   }
-  if (process.env.VERCEL && !cmsStorageIsDurable()) {
+  if (process.env.VERCEL && !cmsStorageCanWrite()) {
     return {
       ok: false,
-      error:
-        "CMS storage is not durable on Vercel yet. In the Vercel project open Storage → create a Blob store (or Redis/KV). That adds BLOB_READ_WRITE_TOKEN (or KV_REST_API_URL + KV_REST_API_TOKEN). Redeploy, then publish again.",
+      error: WRITE_SETUP_ERROR,
       storage: cmsStorageMode(),
     };
   }
@@ -51,11 +53,10 @@ export async function publishCmsDocument(document: CmsDocument): Promise<Publish
   if (!(await isCmsAuthenticated())) {
     return { ok: false, error: "Unauthorized", storage: cmsStorageMode() };
   }
-  if (process.env.VERCEL && !cmsStorageIsDurable()) {
+  if (process.env.VERCEL && !cmsStorageCanWrite()) {
     return {
       ok: false,
-      error:
-        "CMS storage is not durable on Vercel yet. Create a Blob or Redis/KV store in Vercel Storage, redeploy, then publish again.",
+      error: WRITE_SETUP_ERROR,
       storage: cmsStorageMode(),
     };
   }

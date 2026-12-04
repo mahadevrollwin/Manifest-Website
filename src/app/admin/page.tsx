@@ -1,14 +1,23 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { isCmsAuthenticated, cmsPasswordConfigured } from "@/lib/cms/auth";
-import { loadCmsDocument, cmsStorageIsDurable, cmsStorageMode } from "@/lib/cms/store";
+import { loadCmsDocument, cmsStorageCanWrite, cmsStorageMode } from "@/lib/cms/store";
 import { cmsAdminSections } from "@/lib/cms/sections";
 
 export default async function AdminDashboardPage() {
   if (!(await isCmsAuthenticated())) redirect("/admin/login/");
   const doc = await loadCmsDocument();
   const storage = cmsStorageMode();
-  const durable = cmsStorageIsDurable();
+  const canPublish = cmsStorageCanWrite();
+
+  const storageLabel =
+    storage === "blob"
+      ? "Vercel Blob (live)"
+      : storage === "redis"
+        ? "Redis / KV (live)"
+        : storage === "github"
+          ? "GitHub cms-data branch"
+          : "Local only";
 
   return (
     <div className="space-y-8">
@@ -23,14 +32,14 @@ export default async function AdminDashboardPage() {
       <dl className="grid gap-4 sm:grid-cols-3">
         <div className="border border-olive-deep/10 bg-white p-4">
           <dt className="text-xs tracking-wide text-ink-soft uppercase">Storage</dt>
-          <dd className="mt-1 font-semibold">
-            {storage === "blob" ? "Vercel Blob (live)" : storage === "redis" ? "Redis / KV (live)" : "Local only"}
-          </dd>
+          <dd className="mt-1 font-semibold">{storageLabel}</dd>
         </div>
         <div className="border border-olive-deep/10 bg-white p-4">
           <dt className="text-xs tracking-wide text-ink-soft uppercase">Last publish</dt>
           <dd className="mt-1 font-semibold">
-            {doc.updatedAt === new Date(0).toISOString() ? "Using built-in defaults" : new Date(doc.updatedAt).toLocaleString()}
+            {doc.updatedAt === new Date(0).toISOString()
+              ? "Using built-in defaults"
+              : new Date(doc.updatedAt).toLocaleString()}
           </dd>
         </div>
         <div className="border border-olive-deep/10 bg-white p-4">
@@ -39,12 +48,14 @@ export default async function AdminDashboardPage() {
         </div>
       </dl>
 
-      {!durable && (
+      {!canPublish && (
         <p className="border border-amber-700/30 bg-amber-50 p-4 text-sm text-amber-950">
-          <strong>Live site publishes will not stick yet.</strong> In your Vercel project go to{" "}
-          <strong>Storage → Create → Blob</strong> (recommended). Vercel adds <code>BLOB_READ_WRITE_TOKEN</code>{" "}
-          automatically. Redeploy, then publish again from this CMS. Alternatively create a Redis/KV store (
-          <code>KV_REST_API_URL</code> + <code>KV_REST_API_TOKEN</code>).
+          <strong>Publishing is not enabled yet on this deployment.</strong> Do one of the following, then redeploy:
+          <br />
+          1. Vercel → <strong>Storage → Create → Blob</strong> (adds <code>BLOB_READ_WRITE_TOKEN</code>), or
+          <br />
+          2. Add <code>CMS_GITHUB_TOKEN</code> = a GitHub fine-grained PAT with <strong>Contents: Read and write</strong>{" "}
+          on this repository.
         </p>
       )}
 

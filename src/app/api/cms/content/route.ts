@@ -2,7 +2,7 @@ import { connection } from "next/server";
 import { revalidatePath, revalidateTag } from "next/cache";
 import { isCmsAuthenticated } from "@/lib/cms/auth";
 import { getAtPath, setAtPath } from "@/lib/cms/get";
-import { cmsStorageIsDurable, cmsStorageMode, loadCmsDocument, saveCmsDocument } from "@/lib/cms/store";
+import { cmsStorageCanWrite, cmsStorageMode, loadCmsDocument, saveCmsDocument } from "@/lib/cms/store";
 import type { CmsDocument } from "@/lib/cms/types";
 
 export const maxDuration = 30;
@@ -46,11 +46,11 @@ export async function PUT(request: Request) {
     return Response.json({ error: "Provide document or path+value" }, { status: 400 });
   }
 
-  if (process.env.VERCEL && !cmsStorageIsDurable()) {
+  if (process.env.VERCEL && !cmsStorageCanWrite()) {
     return Response.json(
       {
         error:
-          "CMS storage is not durable on Vercel. Create a Blob or Redis/KV store, redeploy, then publish again.",
+          "Publishing needs BLOB_READ_WRITE_TOKEN (Vercel Blob) or CMS_GITHUB_TOKEN (GitHub PAT with Contents write). Add one, redeploy, then publish again.",
         storage: cmsStorageMode(),
       },
       { status: 503 },

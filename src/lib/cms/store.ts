@@ -5,6 +5,10 @@ import type { CmsDocument } from "./types";
 import { buildDefaultCmsDocument } from "./defaults";
 
 const BLOB_PATHNAME = "cms/content.json";
+const GITHUB_REPO = process.env.CMS_GITHUB_REPO?.trim() || "mahadevrollwin/Manifest-Website";
+const GITHUB_BRANCH = process.env.CMS_GITHUB_BRANCH?.trim() || "cms-data";
+const GITHUB_PATH = process.env.CMS_GITHUB_PATH?.trim() || "cms-content.json";
+
 /** On Vercel the deploy FS is read-only; /tmp is writable but not shared across instances. */
 const LOCAL_PATH = path.join(
   process.env.VERCEL ? "/tmp" : path.join(process.cwd(), ".data"),
@@ -15,23 +19,40 @@ function blobToken() {
   return process.env.BLOB_READ_WRITE_TOKEN?.trim() || "";
 }
 
+function githubToken() {
+  return process.env.CMS_GITHUB_TOKEN?.trim() || process.env.GITHUB_TOKEN?.trim() || "";
+}
+
 function redisConfig() {
   const url = (process.env.KV_REST_API_URL || process.env.UPSTASH_REDIS_REST_URL || "").trim();
   const token = (process.env.KV_REST_API_TOKEN || process.env.UPSTASH_REDIS_REST_TOKEN || "").trim();
   return url && token ? { url: url.replace(/\/$/, ""), token } : null;
 }
 
-export type CmsStorageMode = "blob" | "redis" | "local";
+export type CmsStorageMode = "blob" | "redis" | "github" | "local";
 
+/**
+ * Prefer Blob, then Redis/KV, then the repo `cms-data` branch (works on Vercel without Blob),
+ * then local disk (dev only).
+ */
 export function cmsStorageMode(): CmsStorageMode {
   if (blobToken()) return "blob";
   if (redisConfig()) return "redis";
+  // On Vercel (and anywhere without Blob/Redis), use the GitHub cms-data branch.
+  if (process.env.VERCEL || githubToken() || process.env.CMS_USE_GITHUB === "1") return "github";
   return "local";
 }
 
 export function cmsStorageIsDurable() {
   const mode = cmsStorageMode();
-  return mode === "blob" || mode === "redis";
+  return mode === "blob" || mode === "redis" || mode === "github";
+}
+
+export function cmsStorageCanWrite() {
+  const mode = cmsStorageMode();
+  if (mode === "blob" || mode === "redis") return true;
+  if (mode === "github") return Boolean(githubToken());
+  return !process.env.VERCEL;
 }
 
 async function readLocal(): Promise<CmsDocument | null> {
@@ -86,8 +107,8 @@ async function readRedis(): Promise<CmsDocument | null> {
   });
   if (!res.ok) return null;
   const payload = (await res.json()) as { result?: string | null };
-  if (!payload.result) return null;
-  return typeof payload.result === "string" ? (JSON.parse(payload.result) as CmsDocument) : null;
+  if (!payload.result || typeof payload.result !== "string") return null;
+  return JSON.parse(payload.result) as CmsDocument;
 }
 
 async function writeRedis(doc: CmsDocument) {
@@ -101,8 +122,89 @@ async function writeRedis(doc: CmsDocument) {
     },
     body: JSON.stringify(["SET", "manifest:cms:content", JSON.stringify(doc)]),
   });
-  if (!res.ok) {
-    throw new Error(`Redis save failed: ${res.status} ${await res.text()}`);
+  if (!res.ok) throw new Error(`Redis save failed: ${res.status} ${await res.text()}`);
+}
+
+async function githubHeaders(extra: Record<string, string> = {}) {
+  const headers: Record<string, string> = {
+    Accept: "application/vnd.github+json",
+    "X-GitHub-Api-Version": "2022-11-28",
+    ...extra,
+  };
+  const token = githubToken();
+  if (token) headers.Authorization = `Bearer ${token}`;
+  return headers;
+}
+
+async function readGithub(): Promise<CmsDocument | null> {
+  // Resolve branch → commit, then fetch by commit (avoids stale raw branch CDN).
+  const refRes = await fetch(`https://api.github.com/repos/${GITHUB_REPO}/git/ref/heads/${GITHUB_BRANCH}`, {
+    headers: await githubHeaders(),
+    cache: "no-store",
+  });
+  if (!refRes.ok) {
+    console.error("[cms] GitHub ref lookup failed", refRes.status, await refRes.text());
+    return null;
+  }
+  const ref = (await refRes.json()) as { object?: { sha?: string } };
+  const sha = ref.object?.sha;
+  if (!sha) return null;
+
+  const rawRes = await fetch(
+    `https://raw.githubusercontent.com/${GITHUB_REPO}/${sha}/${GITHUB_PATH}`,
+    { cache: "no-store" },
+  );
+  if (rawRes.ok) {
+    return (await rawRes.json()) as CmsDocument;
+  }
+
+  // Fallback: Contents API (works with or without token; higher rate limit with token).
+  const apiRes = await fetch(
+    `https://api.github.com/repos/${GITHUB_REPO}/contents/${GITHUB_PATH}?ref=${encodeURIComponent(GITHUB_BRANCH)}`,
+    { headers: await githubHeaders(), cache: "no-store" },
+  );
+  if (!apiRes.ok) {
+    console.error("[cms] GitHub contents read failed", apiRes.status, await apiRes.text());
+    return null;
+  }
+  const payload = (await apiRes.json()) as { content?: string; encoding?: string };
+  if (!payload.content) return null;
+  const json = Buffer.from(payload.content.replace(/\n/g, ""), "base64").toString("utf8");
+  return JSON.parse(json) as CmsDocument;
+}
+
+async function writeGithub(doc: CmsDocument) {
+  const token = githubToken();
+  if (!token) {
+    throw new Error(
+      "Publishing to GitHub requires CMS_GITHUB_TOKEN in Vercel (a fine-grained PAT with Contents: Read and write on this repo). Or create a Vercel Blob store instead.",
+    );
+  }
+
+  const metaRes = await fetch(
+    `https://api.github.com/repos/${GITHUB_REPO}/contents/${GITHUB_PATH}?ref=${encodeURIComponent(GITHUB_BRANCH)}`,
+    { headers: await githubHeaders(), cache: "no-store" },
+  );
+  let sha: string | undefined;
+  if (metaRes.ok) {
+    const meta = (await metaRes.json()) as { sha?: string };
+    sha = meta.sha;
+  }
+
+  const body = {
+    message: `CMS publish ${doc.updatedAt}`,
+    content: Buffer.from(JSON.stringify(doc), "utf8").toString("base64"),
+    branch: GITHUB_BRANCH,
+    ...(sha ? { sha } : {}),
+  };
+
+  const putRes = await fetch(`https://api.github.com/repos/${GITHUB_REPO}/contents/${GITHUB_PATH}`, {
+    method: "PUT",
+    headers: await githubHeaders({ "Content-Type": "application/json" }),
+    body: JSON.stringify(body),
+  });
+  if (!putRes.ok) {
+    throw new Error(`GitHub save failed: ${putRes.status} ${await putRes.text()}`);
   }
 }
 
@@ -111,7 +213,13 @@ export async function loadCmsDocument(): Promise<CmsDocument> {
   try {
     const mode = cmsStorageMode();
     const stored =
-      mode === "blob" ? await readBlob() : mode === "redis" ? await readRedis() : await readLocal();
+      mode === "blob"
+        ? await readBlob()
+        : mode === "redis"
+          ? await readRedis()
+          : mode === "github"
+            ? await readGithub()
+            : await readLocal();
     if (stored?.version === 1 && stored.site && stored.pages) return stored;
   } catch (error) {
     console.error("[cms] Failed to load stored content; using defaults.", error);
@@ -121,7 +229,7 @@ export async function loadCmsDocument(): Promise<CmsDocument> {
 
 /**
  * Persists the document.
- * On Vercel, local disk is ephemeral — Blob or Redis/KV is required for publishes to stick.
+ * On Vercel, prefer Blob / Redis / GitHub — local disk is ephemeral.
  */
 export async function saveCmsDocument(doc: CmsDocument): Promise<CmsDocument> {
   const next: CmsDocument = { ...doc, version: 1, updatedAt: new Date().toISOString() };
@@ -135,10 +243,14 @@ export async function saveCmsDocument(doc: CmsDocument): Promise<CmsDocument> {
     await writeRedis(next);
     return next;
   }
+  if (mode === "github") {
+    await writeGithub(next);
+    return next;
+  }
 
   if (process.env.VERCEL) {
     throw new Error(
-      "CMS storage is not durable on Vercel. Create a Blob store (Storage → Blob) or a Redis/KV store so BLOB_READ_WRITE_TOKEN or KV_REST_API_URL/TOKEN are set, then redeploy.",
+      "CMS storage is not writable on Vercel yet. Add CMS_GITHUB_TOKEN (GitHub PAT with Contents write) or create a Blob store (BLOB_READ_WRITE_TOKEN), then redeploy.",
     );
   }
 

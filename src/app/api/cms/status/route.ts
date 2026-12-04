@@ -1,5 +1,5 @@
 import { connection } from "next/server";
-import { cmsStorageIsDurable, cmsStorageMode, loadCmsDocument } from "@/lib/cms/store";
+import { cmsStorageCanWrite, cmsStorageIsDurable, cmsStorageMode, loadCmsDocument } from "@/lib/cms/store";
 
 /** Public, non-sensitive health check for CMS storage (no secrets). */
 export async function GET() {
@@ -9,7 +9,8 @@ export async function GET() {
     {
       storage: cmsStorageMode(),
       durable: cmsStorageIsDurable(),
-      hasPublishedContent: doc.updatedAt !== new Date(0).toISOString(),
+      canPublish: cmsStorageCanWrite(),
+      hasPublishedContent: doc.updatedAt !== new Date(0).toISOString() && Boolean(doc.site && doc.pages),
       updatedAt: doc.updatedAt,
       deployment: process.env.VERCEL_ENV ?? "local",
     },
