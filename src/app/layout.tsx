@@ -1,7 +1,5 @@
 import type { Metadata, Viewport } from "next";
 import { Suspense } from "react";
-import { headers } from "next/headers";
-import { connection } from "next/server";
 import { Noto_Sans_Arabic, Plus_Jakarta_Sans } from "next/font/google";
 import "./globals.css";
 import { Header } from "@/components/Header";
@@ -14,7 +12,6 @@ import { SiteProvider } from "@/components/cms/SiteProvider";
 import { getCmsSite } from "@/lib/cms/get";
 import { buildDefaultCmsDocument } from "@/lib/cms/defaults";
 import type { CmsSite } from "@/lib/cms/types";
-import { LOCALE_HEADER } from "@/lib/i18n/locale-path";
 
 const jakarta = Plus_Jakarta_Sans({
   variable: "--font-jakarta",
@@ -53,6 +50,12 @@ export const metadata: Metadata = {
 export const viewport: Viewport = {
   themeColor: "#1d2316",
 };
+
+/**
+ * Runs before paint so `/ar` pages get RTL without calling headers() in the root layout
+ * (headers/connection in this layout block prerender for every page).
+ */
+const LOCALE_BOOTSTRAP = `(function(){try{var p=location.pathname;if(p==="/ar"||p==="/ar/"||p.indexOf("/ar/")===0){var r=document.documentElement;r.lang="ar";r.dir="rtl";}}catch(e){}})();`;
 
 function Shell({ site, children }: { site: CmsSite; children: React.ReactNode }) {
   const organizationJsonLd = {
@@ -102,18 +105,11 @@ async function CmsShell({ children }: { children: React.ReactNode }) {
   return <Shell site={site}>{children}</Shell>;
 }
 
-export default async function RootLayout({ children }: LayoutProps<"/">) {
-  await connection();
-  const headerList = await headers();
-  const locale = headerList.get(LOCALE_HEADER) === "ar" ? "ar" : "en";
-
+export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html
-      lang={locale}
-      dir={locale === "ar" ? "rtl" : "ltr"}
-      className={`${jakarta.variable} ${notoArabic.variable} antialiased`}
-    >
+    <html lang="en" dir="ltr" suppressHydrationWarning className={`${jakarta.variable} ${notoArabic.variable} antialiased`}>
       <body className="min-h-svh">
+        <script dangerouslySetInnerHTML={{ __html: LOCALE_BOOTSTRAP }} />
         <Suspense fallback={<Shell site={buildDefaultCmsDocument().site}>{children}</Shell>}>
           <CmsShell>{children}</CmsShell>
         </Suspense>
