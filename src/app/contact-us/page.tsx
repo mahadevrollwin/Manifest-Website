@@ -37,7 +37,7 @@ const steps = [
 ];
 
 const directions =
-  "https://www.google.com/maps/search/?api=1&query=Fahidi+Heights+Sharaf+DG+Metro+Station+Bur+Dubai";
+  "https://www.google.com/maps/search/?api=1&query=Fahidi+Heights+Sharaf+DG+Metro+Station+Dubai";
 
 export default function ContactPage() {
   return (
@@ -97,7 +97,7 @@ export default function ContactPage() {
               </address>
               <div className="relative mt-5 h-52 overflow-hidden bg-olive-mist">
                 <iframe
-                  title="Manifest Business Services office location — Fahidi Heights, Bur Dubai"
+                  title="Manifest Business Services office location — Fahidi Heights, Dubai"
                   src={site.mapEmbed}
                   className="absolute inset-0 size-full border-0 grayscale-[60%] sepia-[15%]"
                   loading="lazy"

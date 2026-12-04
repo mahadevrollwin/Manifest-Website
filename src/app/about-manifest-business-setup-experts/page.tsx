@@ -80,7 +80,7 @@ export default function AboutPage() {
           <Reveal>
             <p className="eyebrow"><T>Our story</T></p>
             <h2 className="mt-5 text-3xl leading-[1.12] text-olive-deep sm:text-4xl lg:text-[2.5rem]">
-              <T>Built in Bur Dubai for founders from everywhere</T>
+              <T>Built in Dubai for founders from everywhere</T>
             </h2>
             <p className="mt-6 text-[1.05rem] leading-[1.7] text-ink-soft">
               <T>

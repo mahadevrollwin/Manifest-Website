@@ -58,7 +58,7 @@ export const commonAr: Record<string, string> = {
   "Attestation & translation": "التصديق والترجمة",
   "Fahidi Heights, 16th Floor, 1603": "فهيدي هايتس، الطابق 16، مكتب 1603",
   "Sharaf D G Exit-4,": "مخرج 4 شرف دي جي،",
-  "Bur Dubai, Dubai,": "بر دبي، دبي،",
+  "Dubai, United Arab Emirates": "دبي، الإمارات العربية المتحدة",
   "United Arab Emirates": "الإمارات العربية المتحدة",
   "All rights reserved.": "جميع الحقوق محفوظة.",
 

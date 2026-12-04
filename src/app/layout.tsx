@@ -58,7 +58,7 @@ const organizationJsonLd = {
   address: {
     "@type": "PostalAddress",
     streetAddress: site.streetAddress,
-    addressLocality: "Bur Dubai, Dubai",
+    addressLocality: "Dubai",
     addressCountry: "AE",
   },
   sameAs: [site.social.instagram, site.social.linkedin],

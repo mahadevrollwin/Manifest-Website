@@ -668,7 +668,7 @@ export default function HomePage() {
               </p>
               <div className="relative mt-2 h-56 overflow-hidden bg-olive-deep">
                 <iframe
-                  title="Manifest Business Services office location — Fahidi Heights, Bur Dubai"
+                  title="Manifest Business Services office location — Fahidi Heights, Dubai"
                   src={site.mapEmbed}
                   className="absolute inset-0 size-full border-0 grayscale-[60%] sepia-[15%]"
                   loading="lazy"
