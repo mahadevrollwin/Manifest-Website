@@ -205,8 +205,8 @@ export const setupAr: Record<string, string> = {
     "نصيحة صادقة وتكاليف واضحة وفريق واحد يبقى معك طويلًا بعد إصدار رخصتك.",
   "Our story": "قصتنا",
   "Built in Dubai for founders from everywhere": "وُلدت في دبي لتخدم المؤسسين من كل مكان",
-  "Today our team helps entrepreneurs, freelancers and international companies choose the right structure, get licensed and stay compliant, from our office in Fahidi Heights, Bur Dubai.":
-    "اليوم يساعد فريقنا رواد الأعمال والمستقلين والشركات الدولية على اختيار الهيكل المناسب والحصول على الرخصة والبقاء ملتزمين بالأنظمة، وذلك من مكتبنا في فهيدي هايتس ببر دبي.",
+  "Today our team helps entrepreneurs, freelancers and international companies choose the right structure, get licensed and stay compliant, from our office in Fahidi Heights, Dubai.":
+    "اليوم يساعد فريقنا رواد الأعمال والمستقلين والشركات الدولية على اختيار الهيكل المناسب والحصول على الرخصة والبقاء ملتزمين بالأنظمة، وذلك من مكتبنا في فهيدي هايتس بدبي.",
   "We work with the authorities every day, so we know what each process really needs, and we tell you upfront.":
     "نتعامل مع الجهات الحكومية كل يوم، لذا نعرف ما تتطلبه كل إجراءات فعليًا، ونخبرك بذلك مسبقًا.",
   "Google rating": "تقييم جوجل",

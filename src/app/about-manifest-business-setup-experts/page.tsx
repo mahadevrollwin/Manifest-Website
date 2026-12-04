@@ -84,7 +84,7 @@ export default function AboutPage() {
             </h2>
             <p className="mt-6 text-[1.05rem] leading-[1.7] text-ink-soft">
               <T>
-                Today our team helps entrepreneurs, freelancers and international companies choose the right structure, get licensed and stay compliant, from our office in Fahidi Heights, Bur Dubai.
+                Today our team helps entrepreneurs, freelancers and international companies choose the right structure, get licensed and stay compliant, from our office in Fahidi Heights, Dubai.
               </T>
             </p>
             <p className="mt-4 text-[1.05rem] leading-[1.7] text-ink-soft">
