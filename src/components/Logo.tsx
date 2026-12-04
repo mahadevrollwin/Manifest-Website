@@ -1,4 +1,4 @@
-import Link from "next/link";
+import { LocaleLink } from "./LocaleLink";
 
 /**
  * Brand wordmark. The artwork is a single-colour (white) PNG with a transparent
@@ -13,7 +13,7 @@ export const LOGO_ASPECT = 942 / 203;
 
 export function Logo({ className = "h-7 min-[400px]:h-8 min-[480px]:h-9 sm:h-11 2xl:h-12" }: { className?: string }) {
   return (
-    <Link
+    <LocaleLink
       href="/"
       aria-label="Manifest Business Services — home"
       className="group inline-flex shrink-0 items-center leading-none transition-opacity hover:opacity-85"
@@ -34,6 +34,6 @@ export function Logo({ className = "h-7 min-[400px]:h-8 min-[480px]:h-9 sm:h-11 
           maskSize: "contain",
         }}
       />
-    </Link>
+    </LocaleLink>
   );
 }

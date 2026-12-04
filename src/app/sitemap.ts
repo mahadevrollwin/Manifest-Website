@@ -1,6 +1,7 @@
 import type { MetadataRoute } from "next";
 import { postPath, posts } from "@/content/posts";
 import { site } from "@/content/site";
+import { withLocale } from "@/lib/i18n/locale-path";
 
 /**
  * Last significant content update for static marketing pages.
@@ -38,7 +39,12 @@ const secondaryRoutes: StaticRoute[] = [
   { path: "/services/attestation-translation-dubai/", priority: 0.64 },
 ];
 
-function entry(path: string, priority: number, lastModified: string, changeFrequency: MetadataRoute.Sitemap[number]["changeFrequency"]): MetadataRoute.Sitemap[number] {
+function entry(
+  path: string,
+  priority: number,
+  lastModified: string,
+  changeFrequency: MetadataRoute.Sitemap[number]["changeFrequency"],
+): MetadataRoute.Sitemap[number] {
   return {
     url: `${site.url}${path}`,
     lastModified,
@@ -52,11 +58,24 @@ function toLastmod(date: string): string {
   return date;
 }
 
+function bilingual(
+  path: string,
+  priority: number,
+  lastModified: string,
+  changeFrequency: MetadataRoute.Sitemap[number]["changeFrequency"],
+): MetadataRoute.Sitemap {
+  return [
+    entry(path, priority, lastModified, changeFrequency),
+    entry(withLocale(path, "ar"), priority, lastModified, changeFrequency),
+  ];
+}
+
 export default function sitemap(): MetadataRoute.Sitemap {
   // Indexable public URLs only — /admin and /ai-assistant are noindex and omitted.
+  // Each page is listed in English (base path) and Arabic (`/ar/...`).
   return [
-    ...primaryRoutes.map((r) => entry(r.path, r.priority, SITE_LASTMOD, r.changeFrequency ?? "monthly")),
-    ...posts.map((post) => entry(postPath(post), 0.8, toLastmod(post.date), "yearly")),
-    ...secondaryRoutes.map((r) => entry(r.path, r.priority, SITE_LASTMOD, r.changeFrequency ?? "monthly")),
+    ...primaryRoutes.flatMap((r) => bilingual(r.path, r.priority, SITE_LASTMOD, r.changeFrequency ?? "monthly")),
+    ...posts.flatMap((post) => bilingual(postPath(post), 0.8, toLastmod(post.date), "yearly")),
+    ...secondaryRoutes.flatMap((r) => bilingual(r.path, r.priority, SITE_LASTMOD, r.changeFrequency ?? "monthly")),
   ];
 }

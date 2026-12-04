@@ -1,5 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Suspense } from "react";
+import { headers } from "next/headers";
+import { connection } from "next/server";
 import { Noto_Sans_Arabic, Plus_Jakarta_Sans } from "next/font/google";
 import "./globals.css";
 import { Header } from "@/components/Header";
@@ -12,6 +14,7 @@ import { SiteProvider } from "@/components/cms/SiteProvider";
 import { getCmsSite } from "@/lib/cms/get";
 import { buildDefaultCmsDocument } from "@/lib/cms/defaults";
 import type { CmsSite } from "@/lib/cms/types";
+import { LOCALE_HEADER } from "@/lib/i18n/locale-path";
 
 const jakarta = Plus_Jakarta_Sans({
   variable: "--font-jakarta",
@@ -99,9 +102,17 @@ async function CmsShell({ children }: { children: React.ReactNode }) {
   return <Shell site={site}>{children}</Shell>;
 }
 
-export default function RootLayout({ children }: LayoutProps<"/">) {
+export default async function RootLayout({ children }: LayoutProps<"/">) {
+  await connection();
+  const headerList = await headers();
+  const locale = headerList.get(LOCALE_HEADER) === "ar" ? "ar" : "en";
+
   return (
-    <html lang="en" className={`${jakarta.variable} ${notoArabic.variable} antialiased`}>
+    <html
+      lang={locale}
+      dir={locale === "ar" ? "rtl" : "ltr"}
+      className={`${jakarta.variable} ${notoArabic.variable} antialiased`}
+    >
       <body className="min-h-svh">
         <Suspense fallback={<Shell site={buildDefaultCmsDocument().site}>{children}</Shell>}>
           <CmsShell>{children}</CmsShell>

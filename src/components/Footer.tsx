@@ -1,7 +1,7 @@
 "use client";
 
-import Link from "next/link";
 import { Logo } from "./Logo";
+import { LocaleLink } from "./LocaleLink";
 import { buildSocialLinks } from "./socialLinks";
 import { LangScope, T } from "./T";
 import { useCmsSite } from "./cms/SiteProvider";
@@ -96,9 +96,9 @@ function FooterColumn({
       <ul className="mt-5 space-y-3 text-[0.95rem] text-ivory/75">
         {links.map((link) => (
           <li key={link.label}>
-            <Link href={link.href} className="hover:text-champagne">
+            <LocaleLink href={link.href} className="hover:text-champagne">
               <T>{link.label}</T>
-            </Link>
+            </LocaleLink>
           </li>
         ))}
       </ul>

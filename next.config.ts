@@ -27,6 +27,17 @@ const nextConfig: NextConfig = {
       { source: "/services/visa-services", destination: "/services/visa-services-dubai/", permanent: true },
       { source: "/dubai-company-formation-services", destination: "/", permanent: true },
       { source: "/blog", destination: "/dubai-business-setup-blog/", permanent: false },
+      // Arabic locale mirrors of the legacy redirects above
+      { source: "/ar/about-manifest", destination: "/ar/about-manifest-business-setup-experts/", permanent: true },
+      {
+        source: "/ar/services/company-formation",
+        destination: "/ar/services/company-formation-in-dubai-experts/",
+        permanent: true,
+      },
+      { source: "/ar/services/pro-services", destination: "/ar/services/pro-services-dubai/", permanent: true },
+      { source: "/ar/services/visa-services", destination: "/ar/services/visa-services-dubai/", permanent: true },
+      { source: "/ar/dubai-company-formation-services", destination: "/ar/", permanent: true },
+      { source: "/ar/blog", destination: "/ar/dubai-business-setup-blog/", permanent: false },
     ];
   },
   async headers() {

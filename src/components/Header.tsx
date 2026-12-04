@@ -1,23 +1,24 @@
 "use client";
 
-import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { ArrowUpRight, ChevronDown, Mail, Menu, MessageCircle, Phone, X } from "lucide-react";
 import { LanguageSwitcher } from "./LanguageSwitcher";
+import { LocaleLink } from "./LocaleLink";
 import { Logo } from "./Logo";
 import { buildSocialLinks } from "./socialLinks";
 import { useLang } from "./useLang";
 import { useCmsSite } from "./cms/SiteProvider";
+import { stripLocale } from "@/lib/i18n/locale-path";
 
 const ASSISTANT_HREF = "/ai-assistant/";
 
 /** Opens the Manifest AI assistant in a new tab. */
 function TalkToUs({ className = "" }: { className?: string }) {
-  const { tr } = useLang();
+  const { tr, localePath } = useLang();
   return (
     <a
-      href={ASSISTANT_HREF}
+      href={localePath(ASSISTANT_HREF)}
       target="_blank"
       rel="noopener noreferrer"
       className={`items-center gap-2 border border-current/30 px-3 py-2.5 text-[0.85rem] font-semibold whitespace-nowrap transition-colors max-[369px]:size-11 max-[369px]:justify-center max-[369px]:p-0 sm:px-4 hover:border-champagne hover:text-champagne focus-visible:border-champagne focus-visible:text-champagne sm:text-[0.88rem] ${className}`}
@@ -39,6 +40,7 @@ export function Header() {
   const mainNav = site.mainNav;
   const socialLinks = buildSocialLinks(site.social);
   const pathname = usePathname();
+  const path = stripLocale(pathname || "/");
   const { lang, dir, tr } = useLang();
   const [open, setOpen] = useState(false);
   const [expanded, setExpanded] = useState<string | null>(null);
@@ -56,9 +58,9 @@ export function Header() {
   }, [open]);
 
   const isActive = (href: string, children?: { href: string }[]) => {
-    if (href === "/") return pathname === "/";
-    if (children?.some((c) => pathname.startsWith(c.href))) return true;
-    return pathname.startsWith(href);
+    if (href === "/") return path === "/";
+    if (children?.some((c) => path.startsWith(c.href))) return true;
+    return path.startsWith(href);
   };
 
   const solid = scrolled && !open;
@@ -136,7 +138,7 @@ export function Header() {
           {mainNav.map((item) =>
             item.children ? (
               <div key={item.label} className="group relative">
-                <Link
+                <LocaleLink
                   href={item.href}
                   className={`flex items-center gap-1.5 px-3 py-3 text-[0.92rem] whitespace-nowrap 2xl:px-3.5 font-medium transition-colors ${
                     isActive(item.href, item.children) ? "text-champagne" : "hover:text-champagne"
@@ -144,11 +146,11 @@ export function Header() {
                 >
                   {tr(item.label)}
                   <ChevronDown className="size-3 transition-transform duration-500 group-hover:rotate-180 group-focus-within:rotate-180" />
-                </Link>
+                </LocaleLink>
                 <div className="invisible absolute top-full left-1/2 w-[22rem] -translate-x-1/2 translate-y-3 pt-3 opacity-0 transition-all duration-500 ease-luxe group-focus-within:visible group-focus-within:translate-y-0 group-focus-within:opacity-100 group-hover:visible group-hover:translate-y-0 group-hover:opacity-100">
                   <div className="border border-olive-deep/10 bg-ivory p-3 text-olive-deep shadow-[0_30px_70px_-30px_rgba(20,22,16,0.5)]">
                     {item.children.map((child) => (
-                      <Link
+                      <LocaleLink
                         key={child.href}
                         href={child.href}
                         className="group/item flex items-start justify-between gap-4 px-4 py-3.5 transition-colors hover:bg-olive-wash"
@@ -162,13 +164,13 @@ export function Header() {
                           )}
                         </span>
                         <ArrowUpRight className="mt-1 size-4 shrink-0 rtl:-scale-x-100 text-champagne-deep opacity-0 transition-all duration-500 group-hover/item:opacity-100" />
-                      </Link>
+                      </LocaleLink>
                     ))}
                   </div>
                 </div>
               </div>
             ) : (
-              <Link
+              <LocaleLink
                 key={item.label}
                 href={item.href}
                 className={`px-3 py-3 text-[0.92rem] whitespace-nowrap 2xl:px-3.5 font-medium transition-colors ${
@@ -176,15 +178,15 @@ export function Header() {
                 }`}
               >
                 {tr(item.label)}
-              </Link>
+              </LocaleLink>
             ),
           )}
         </nav>
 
         <div className="flex shrink-0 items-center gap-2 sm:gap-3">
-          <Link href="/contact-us/" className="btn btn-champagne hidden !px-5 !py-3 md:inline-flex">
+          <LocaleLink href="/contact-us/" className="btn btn-champagne hidden !px-5 !py-3 md:inline-flex">
             {tr("Book free consultation")}
-          </Link>
+          </LocaleLink>
           {/* Desktop / laptop: right after "Book free consultation" */}
           <TalkToUs className="hidden xl:inline-flex" />
           {/* Mobile / tablet: directly before the menu button */}
@@ -236,36 +238,36 @@ export function Header() {
                         <ul className="overflow-hidden">
                           {item.children.map((child) => (
                             <li key={child.href}>
-                              <Link
+                              <LocaleLink
                                 href={child.href}
                                 onClick={() => setOpen(false)}
                                 className="flex items-center justify-between py-2.5 ps-4 text-base text-ivory/75 hover:text-champagne"
                               >
                                 {tr(child.label)}
                                 <ArrowUpRight className="size-4 rtl:-scale-x-100" />
-                              </Link>
+                              </LocaleLink>
                             </li>
                           ))}
                         </ul>
                       </div>
                     </>
                   ) : (
-                    <Link
+                    <LocaleLink
                       href={item.href}
                       onClick={() => setOpen(false)}
                       className="block py-5 font-display text-2xl font-semibold hover:text-champagne"
                     >
                       {tr(item.label)}
-                    </Link>
+                    </LocaleLink>
                   )}
                 </li>
               ))}
             </ul>
           </nav>
           <div className="mt-10 space-y-5">
-            <Link href="/contact-us/" onClick={() => setOpen(false)} className="btn btn-champagne w-full">
+            <LocaleLink href="/contact-us/" onClick={() => setOpen(false)} className="btn btn-champagne w-full">
               {tr("Book free consultation")}
-            </Link>
+            </LocaleLink>
             <div className="flex flex-col gap-2 text-sm text-ivory/70">
               <a href={site.phoneHref}>
                 <bdi dir="ltr">{site.phoneDisplay}</bdi>

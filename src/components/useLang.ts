@@ -1,58 +1,44 @@
 "use client";
 
-import { useCallback, useSyncExternalStore } from "react";
+import { useCallback } from "react";
+import { usePathname, useRouter } from "next/navigation";
 import { ar, type Lang } from "@/content/i18n";
+import { LOCALE_COOKIE, langFromPath, stripLocale, withLocale } from "@/lib/i18n/locale-path";
 
 const STORAGE_KEY = "manifest-lang";
-const listeners = new Set<() => void>();
-let current: Lang | null = null;
 
-function readStored(): Lang {
+function writeLocalePreference(lang: Lang) {
   try {
-    return window.localStorage.getItem(STORAGE_KEY) === "ar" ? "ar" : "en";
+    document.cookie = `${LOCALE_COOKIE}=${lang};path=/;max-age=${60 * 60 * 24 * 365};samesite=lax`;
   } catch {
-    return "en";
+    // Cookie may be blocked; URL navigation still switches language.
   }
-}
-
-function subscribe(callback: () => void) {
-  listeners.add(callback);
-  const onStorage = (e: StorageEvent) => {
-    if (e.key === STORAGE_KEY) {
-      current = readStored();
-      callback();
-    }
-  };
-  window.addEventListener("storage", onStorage);
-  return () => {
-    listeners.delete(callback);
-    window.removeEventListener("storage", onStorage);
-  };
-}
-
-function getSnapshot(): Lang {
-  if (current === null) current = readStored();
-  return current;
-}
-
-// The server (and the first client render) always render English, so there is no hydration mismatch.
-function getServerSnapshot(): Lang {
-  return "en";
-}
-
-function setLang(lang: Lang) {
-  current = lang;
   try {
     window.localStorage.setItem(STORAGE_KEY, lang);
   } catch {
-    // Storage can be blocked (private mode); the choice still applies for this visit.
+    // private mode
   }
-  listeners.forEach((listener) => listener());
 }
 
-/** Current language, its text direction, and a translate helper that falls back to the English text. */
+/** Current language from the URL (`/ar/...` → Arabic), plus helpers to translate and switch locales. */
 export function useLang() {
-  const lang = useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
+  const pathname = usePathname() || "/";
+  const router = useRouter();
+  const lang = langFromPath(pathname);
+  const dir = lang === "ar" ? ("rtl" as const) : undefined;
+
   const tr = useCallback((text: string) => (lang === "ar" ? (ar[text] ?? text) : text), [lang]);
-  return { lang, dir: lang === "ar" ? ("rtl" as const) : undefined, tr, setLang };
+
+  const localePath = useCallback((href: string) => withLocale(href, lang), [lang]);
+
+  const setLang = useCallback(
+    (next: Lang) => {
+      writeLocalePreference(next);
+      const target = withLocale(stripLocale(pathname), next);
+      if (target !== pathname) router.push(target);
+    },
+    [pathname, router],
+  );
+
+  return { lang, dir, tr, setLang, localePath };
 }
