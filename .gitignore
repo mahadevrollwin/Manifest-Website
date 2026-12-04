@@ -44,3 +44,7 @@ next-env.d.ts
 /_ref/
 .vercel
 .env*
+
+# CMS local store + uploads (Vercel uses Blob when BLOB_READ_WRITE_TOKEN is set)
+.data/
+/public/uploads/

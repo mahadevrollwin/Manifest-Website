@@ -6,9 +6,9 @@ import { useEffect, useState, useSyncExternalStore } from "react";
 import { ArrowUpRight, ChevronDown, Mail, Menu, MessageCircle, Phone, X } from "lucide-react";
 import { LanguageSwitcher } from "./LanguageSwitcher";
 import { Logo } from "./Logo";
-import { socialLinks } from "./socialLinks";
+import { buildSocialLinks } from "./socialLinks";
 import { useLang } from "./useLang";
-import { mainNav, site } from "@/content/site";
+import { useCmsSite } from "./cms/SiteProvider";
 
 const ASSISTANT_HREF = "/ai-assistant/";
 
@@ -35,6 +35,9 @@ function subscribeToScroll(callback: () => void) {
 }
 
 export function Header() {
+  const site = useCmsSite();
+  const mainNav = site.mainNav;
+  const socialLinks = buildSocialLinks(site.social);
   const pathname = usePathname();
   const { lang, dir, tr } = useLang();
   const [open, setOpen] = useState(false);

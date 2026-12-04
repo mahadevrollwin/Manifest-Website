@@ -4,12 +4,14 @@ import { Reveal } from "./Reveal";
 import { SectionHeading } from "./SectionHeading";
 import { LatestInsightsGrid } from "./LatestInsightsGrid";
 import { T } from "./T";
-import { postPath, posts } from "@/content/posts";
+import { postPath } from "@/content/posts";
+import { getCms } from "@/lib/cms/get";
 
 const BLOG_HREF = "/dubai-business-setup-blog/";
 
-export function LatestInsights() {
-  const cards = [...posts]
+export async function LatestInsights() {
+  const cms = await getCms();
+  const cards = [...cms.posts]
     .sort((a, b) => b.date.localeCompare(a.date))
     .slice(0, 3)
     .map((post) => ({
@@ -27,7 +29,7 @@ export function LatestInsights() {
     <section className="bg-olive-wash py-24 sm:py-28">
       <div className="container-luxe">
         <div className="flex flex-col gap-6 sm:flex-row sm:items-end sm:justify-between">
-          <SectionHeading eyebrow="Latest insights" title="Guides for founders setting up in Dubai" />
+          <SectionHeading eyebrow={cms.pages.home.insightsEyebrow} title={cms.pages.home.insightsTitle} />
           <Reveal delay={100}>
             <Link
               href={BLOG_HREF}

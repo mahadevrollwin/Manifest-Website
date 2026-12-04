@@ -1,10 +1,13 @@
 import Link from "next/link";
 import { Logo } from "./Logo";
-import { socialLinks } from "./socialLinks";
+import { buildSocialLinks } from "./socialLinks";
 import { LangScope, T } from "./T";
-import { footerQuickLinks, footerServiceLinks, site } from "@/content/site";
+import { getCmsSite } from "@/lib/cms/get";
 
-export function Footer() {
+export async function Footer() {
+  const site = await getCmsSite();
+  const socialLinks = buildSocialLinks(site.social);
+
   return (
     <footer className="relative overflow-hidden bg-olive-night text-ivory">
       <LangScope className="container-luxe relative">
@@ -12,12 +15,12 @@ export function Footer() {
           <div className="lg:col-span-4">
             <Logo className="h-12" />
             <p className="mt-6 max-w-xs text-[0.95rem] leading-relaxed text-ivory/75">
-              <T>Business setup in Dubai, handled end to end.</T>
+              <T>{site.footerBlurb}</T>
             </p>
           </div>
 
-          <FooterColumn title="Quick links" links={footerQuickLinks} className="lg:col-span-2" />
-          <FooterColumn title="Our services" links={footerServiceLinks} className="lg:col-span-3" />
+          <FooterColumn title="Quick links" links={site.footerQuickLinks} className="lg:col-span-2" />
+          <FooterColumn title="Our services" links={site.footerServiceLinks} className="lg:col-span-3" />
 
           <div className="lg:col-span-3">
             <h3 className="font-sans text-sm font-semibold text-ivory">

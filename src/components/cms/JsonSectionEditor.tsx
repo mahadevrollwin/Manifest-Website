@@ -1,0 +1,270 @@
+"use client";
+
+import { useEffect, useMemo, useState } from "react";
+
+type Props = {
+  sectionPath: string;
+  sectionLabel: string;
+};
+
+function isImageKey(key: string) {
+  return /image|poster|photo|src|logo|video|icon|url/i.test(key) && !/googleReviewsUrl|directionsUrl|mapEmbed|href/i.test(key);
+}
+
+function Field({
+  label,
+  value,
+  onChange,
+  onUpload,
+}: {
+  label: string;
+  value: unknown;
+  onChange: (v: unknown) => void;
+  onUpload: (file: File) => Promise<string>;
+}) {
+  if (typeof value === "boolean") {
+    return (
+      <label className="flex items-center gap-3 text-sm">
+        <input type="checkbox" checked={value} onChange={(e) => onChange(e.target.checked)} />
+        <span className="font-medium text-olive-deep">{label}</span>
+      </label>
+    );
+  }
+  if (typeof value === "number") {
+    return (
+      <label className="block text-sm">
+        <span className="mb-1 block font-medium text-olive-deep">{label}</span>
+        <input
+          type="number"
+          className="w-full border border-olive-deep/20 bg-white px-3 py-2"
+          value={Number.isFinite(value) ? value : 0}
+          onChange={(e) => onChange(e.target.value === "" ? 0 : Number(e.target.value))}
+        />
+      </label>
+    );
+  }
+  if (typeof value === "string") {
+    const multiline = value.length > 80 || value.includes("\n") || /html|intro|text|description|quote|message|blurb|answer|^a$/i.test(label);
+    const image = isImageKey(label);
+    return (
+      <label className="block text-sm">
+        <span className="mb-1 flex flex-wrap items-center justify-between gap-2 font-medium text-olive-deep">
+          {label}
+          {image && (
+            <span className="font-normal text-ink-soft">
+              <input
+                type="file"
+                accept="image/*,video/*"
+                className="text-xs"
+                onChange={async (e) => {
+                  const file = e.target.files?.[0];
+                  if (!file) return;
+                  const url = await onUpload(file);
+                  onChange(url);
+                }}
+              />
+            </span>
+          )}
+        </span>
+        {multiline ? (
+          <textarea
+            className="min-h-28 w-full border border-olive-deep/20 bg-white px-3 py-2 font-mono text-[0.85rem] leading-relaxed"
+            value={value}
+            onChange={(e) => onChange(e.target.value)}
+          />
+        ) : (
+          <input
+            className="w-full border border-olive-deep/20 bg-white px-3 py-2"
+            value={value}
+            onChange={(e) => onChange(e.target.value)}
+          />
+        )}
+        {image && value && (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img src={value} alt="" className="mt-2 max-h-32 max-w-full border border-olive-deep/10 object-contain" />
+        )}
+      </label>
+    );
+  }
+  if (Array.isArray(value)) {
+    return (
+      <fieldset className="space-y-4 border border-olive-deep/15 p-4">
+        <legend className="px-2 text-sm font-semibold text-olive-deep">
+          {label}{" "}
+          <span className="font-normal text-ink-soft">({value.length})</span>
+        </legend>
+        {value.map((item, index) => (
+          <div key={index} className="space-y-3 border border-dashed border-olive-deep/20 bg-ivory/50 p-3">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-xs font-semibold tracking-wide text-ink-soft uppercase">Item {index + 1}</span>
+              <button
+                type="button"
+                className="text-xs text-red-800 underline"
+                onClick={() => onChange(value.filter((_, i) => i !== index))}
+              >
+                Remove
+              </button>
+            </div>
+            <Field
+              label={`${label}[${index}]`}
+              value={item}
+              onChange={(v) => {
+                const next = [...value];
+                next[index] = v;
+                onChange(next);
+              }}
+              onUpload={onUpload}
+            />
+          </div>
+        ))}
+        <button
+          type="button"
+          className="text-sm font-semibold text-olive-deep underline"
+          onClick={() => {
+            const prototype = value[0];
+            const blank =
+              typeof prototype === "string"
+                ? ""
+                : typeof prototype === "number"
+                  ? 0
+                  : prototype && typeof prototype === "object"
+                    ? Object.fromEntries(Object.keys(prototype as object).map((k) => [k, ""]))
+                    : "";
+            onChange([...value, blank]);
+          }}
+        >
+          Add item
+        </button>
+      </fieldset>
+    );
+  }
+  if (value && typeof value === "object") {
+    const entries = Object.entries(value as Record<string, unknown>);
+    return (
+      <fieldset className="space-y-4 border border-olive-deep/15 p-4">
+        <legend className="px-2 text-sm font-semibold text-olive-deep">{label}</legend>
+        {entries.map(([k, v]) => (
+          <Field
+            key={k}
+            label={k}
+            value={v}
+            onChange={(next) => onChange({ ...(value as object), [k]: next })}
+            onUpload={onUpload}
+          />
+        ))}
+      </fieldset>
+    );
+  }
+  return (
+    <p className="text-sm text-ink-soft">
+      Unsupported value for <code>{label}</code>
+    </p>
+  );
+}
+
+export function JsonSectionEditor({ sectionPath, sectionLabel }: Props) {
+  const [value, setValue] = useState<unknown>(null);
+  const [updatedAt, setUpdatedAt] = useState("");
+  const [storage, setStorage] = useState("");
+  const [status, setStatus] = useState<"idle" | "loading" | "saving" | "saved" | "error">("loading");
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      setStatus("loading");
+      setError("");
+      try {
+        const res = await fetch(`/api/cms/content/?path=${encodeURIComponent(sectionPath)}`, { cache: "no-store" });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || "Failed to load");
+        if (!cancelled) {
+          setValue(data.value);
+          setUpdatedAt(data.updatedAt || "");
+          setStorage(data.storage || "");
+          setStatus("idle");
+        }
+      } catch (e) {
+        if (!cancelled) {
+          setError(e instanceof Error ? e.message : "Failed to load");
+          setStatus("error");
+        }
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [sectionPath]);
+
+  const title = useMemo(() => sectionLabel, [sectionLabel]);
+
+  async function upload(file: File) {
+    const body = new FormData();
+    body.set("file", file);
+    const res = await fetch("/api/cms/upload/", { method: "POST", body });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || "Upload failed");
+    return data.url as string;
+  }
+
+  async function publish() {
+    setStatus("saving");
+    setError("");
+    try {
+      const res = await fetch("/api/cms/content/", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ path: sectionPath, value }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Save failed");
+      setUpdatedAt(data.updatedAt || "");
+      setStorage(data.storage || storage);
+      setStatus("saved");
+      setTimeout(() => setStatus("idle"), 2000);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Save failed");
+      setStatus("error");
+    }
+  }
+
+  if (status === "loading" && value === null) {
+    return <p className="text-sm text-ink-soft">Loading {title}…</p>;
+  }
+
+  return (
+    <div className="space-y-6">
+      <div className="flex flex-wrap items-end justify-between gap-4 border-b border-olive-deep/10 pb-4">
+        <div>
+          <h1 className="text-2xl text-olive-deep">{title}</h1>
+          <p className="mt-1 text-sm text-ink-soft">
+            Path <code className="text-xs">{sectionPath}</code>
+            {updatedAt && (
+              <>
+                {" "}
+                · Last publish <bdi>{new Date(updatedAt).toLocaleString()}</bdi>
+              </>
+            )}
+            {storage && <> · Storage: {storage}</>}
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={publish}
+          disabled={status === "saving"}
+          className="bg-olive-deep px-5 py-2.5 text-sm font-semibold text-ivory disabled:opacity-60"
+        >
+          {status === "saving" ? "Publishing…" : status === "saved" ? "Published" : "Publish changes"}
+        </button>
+      </div>
+      {error && (
+        <p role="alert" className="border-s-2 border-champagne ps-3 text-sm text-olive-deep">
+          {error}
+        </p>
+      )}
+      {value !== null && (
+        <Field label={sectionPath.split(".").at(-1) || sectionPath} value={value} onChange={setValue} onUpload={upload} />
+      )}
+    </div>
+  );
+}

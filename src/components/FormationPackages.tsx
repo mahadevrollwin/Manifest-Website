@@ -5,21 +5,25 @@ import { Reveal } from "./Reveal";
 import { SectionHeading } from "./SectionHeading";
 import { WhatsappIcon } from "./SocialIcons";
 import { Rich, T } from "./T";
-import { formationPackages } from "@/content/packages";
-import { site, whatsappLink } from "@/content/site";
+import { getCms } from "@/lib/cms/get";
+import { cmsWhatsappLink } from "@/lib/cms/links";
 
 const aed = (value: number) => `AED ${value.toLocaleString("en-US")}`;
 const amount = (value: number) => value.toLocaleString("en-US");
 
-export function FormationPackages() {
+export async function FormationPackages() {
+  const cms = await getCms();
+  const formationPackages = cms.packages;
+  const site = cms.site;
+  const home = cms.pages.home;
   return (
     <section id="packages" className="bg-olive-wash py-24 sm:py-28">
       <div className="container-luxe">
         <SectionHeading
           align="center"
-          eyebrow="Packages"
-          title="Company formation in the UAE"
-          intro="Take advantage of these limited-time offers and launch your UAE business for less."
+          eyebrow={home.packagesEyebrow}
+          title={home.packagesTitle}
+          intro={home.packagesIntro}
         />
 
         <MobileCarousel count={formationPackages.length} label="Company formation packages" gridClassName="sm:grid-cols-2 xl:grid-cols-4">
@@ -91,7 +95,8 @@ export function FormationPackages() {
                   </span>
                   <span className="flex items-center gap-2">
                     <a
-                      href={whatsappLink(
+                      href={cmsWhatsappLink(
+                        site,
                         `Hi, I am interested in the ${pkg.name} package (${aed(pkg.price)}). Please share the details.`,
                       )}
                       target="_blank"

@@ -1,11 +1,15 @@
+"use client";
+
 import { WhatsappIcon } from "./SocialIcons";
 import { T } from "./T";
-import { whatsappLink, whatsappMessages } from "@/content/site";
+import { useCmsSite } from "./cms/SiteProvider";
+import { cmsWhatsappLink } from "@/lib/cms/links";
 
 export function WhatsAppFloat() {
+  const site = useCmsSite();
   return (
     <a
-      href={whatsappLink(whatsappMessages.general)}
+      href={cmsWhatsappLink(site, site.whatsappMessages.general)}
       target="_blank"
       rel="noopener noreferrer"
       aria-label="Chat with Manifest on WhatsApp"

@@ -3,9 +3,9 @@
 import type { ReactNode } from "react";
 import { usePathname } from "next/navigation";
 
-/** The AI assistant is a full-screen app, so the site header, footer and WhatsApp button are hidden on it. */
+/** Hide the marketing chrome on full-screen apps (AI assistant and CMS admin). */
 export function HideOnAssistant({ children }: { children: ReactNode }) {
   const pathname = usePathname();
-  if (pathname.startsWith("/ai-assistant")) return null;
+  if (pathname.startsWith("/ai-assistant") || pathname.startsWith("/admin")) return null;
   return <>{children}</>;
 }

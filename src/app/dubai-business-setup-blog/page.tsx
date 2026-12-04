@@ -2,17 +2,23 @@ import type { Metadata } from "next";
 import { PageHero } from "@/components/PageHero";
 import { CtaBand } from "@/components/CtaBand";
 import { BlogList } from "@/components/BlogList";
-import { postPath, posts } from "@/content/posts";
+import { postPath } from "@/content/posts";
+import { getCms } from "@/lib/cms/get";
 
-export const metadata: Metadata = {
-  title: { absolute: "Dubai Business Setup Blog | Insights, Guides & Updates" },
-  description:
-    "Stay updated with our Dubai business setup blog covering free zone setup, visa services, accounting, and business growth strategies.",
-  alternates: { canonical: "/dubai-business-setup-blog/" },
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const { blogIndex } = (await getCms()).pages;
+  return {
+    title: { absolute: blogIndex.metaTitle },
+    description: blogIndex.metaDescription,
+    alternates: { canonical: "/dubai-business-setup-blog/" },
+  };
+}
 
-export default function BlogPage() {
-  const cards = posts.map((post) => ({
+export default async function BlogPage() {
+  const cms = await getCms();
+  const page = cms.pages.blogIndex;
+
+  const cards = cms.posts.map((post) => ({
     slug: post.slug,
     href: postPath(post),
     title: post.title,
@@ -26,11 +32,11 @@ export default function BlogPage() {
   return (
     <>
       <PageHero
-        eyebrow="Insights & guides"
-        title="Dubai business setup guides"
-        intro="Practical, up-to-date guides on licences, visas, banking and tax in the UAE, written by our advisers."
-        image="/images/dubai-aerial-night.jpg"
-        imageAlt="Aerial view of Dubai at night"
+        eyebrow={page.heroEyebrow}
+        title={page.heroTitle}
+        intro={page.heroIntro}
+        image={page.heroImage}
+        imageAlt={page.heroImageAlt}
         crumbs={[{ label: "Home", href: "/" }, { label: "Blog" }]}
       />
 
@@ -38,7 +44,7 @@ export default function BlogPage() {
         <BlogList posts={cards} />
       </section>
 
-      <CtaBand title="Prefer to talk it through?" image="/images/dubai-aerial-night.jpg" />
+      <CtaBand title={page.ctaTitle} image={page.ctaImage} />
     </>
   );
 }

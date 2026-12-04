@@ -3,7 +3,8 @@
 import { useState, type FormEvent } from "react";
 import { ArrowUpRight, CheckCircle2 } from "lucide-react";
 import { useLang } from "./useLang";
-import { consultationInterests, whatsappLink } from "@/content/site";
+import { useCmsSite } from "./cms/SiteProvider";
+import { cmsWhatsappLink } from "@/lib/cms/links";
 
 type ConsultationFormProps = {
   tone?: "light" | "dark";
@@ -18,8 +19,10 @@ export function ConsultationForm({
   tone = "light",
   defaultInterest = "",
   variant = "default",
-  interests = consultationInterests,
+  interests,
 }: ConsultationFormProps) {
+  const site = useCmsSite();
+  const interestOptions = interests ?? site.consultationInterests;
   const { tr, lang } = useLang();
   const [sent, setSent] = useState(false);
   const [sending, setSending] = useState(false);
@@ -86,7 +89,7 @@ export function ConsultationForm({
           {tr("We will get back to you shortly.")}
         </p>
         <a
-          href={whatsappLink("Hi Manifest, I have just sent a consultation request through your website.")}
+          href={cmsWhatsappLink(site, "Hi Manifest, I have just sent a consultation request through your website.")}
           target="_blank"
           rel="noopener noreferrer"
           className={`btn ${dark ? "btn-champagne" : "btn-olive"}`}
@@ -163,7 +166,7 @@ export function ConsultationForm({
           <option value="" disabled>
             {tr("Select a service")}
           </option>
-          {interests.map((interest) => (
+          {interestOptions.map((interest) => (
             <option key={interest} value={interest}>
               {tr(interest)}
             </option>

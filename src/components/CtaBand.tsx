@@ -4,7 +4,8 @@ import type { ReactNode } from "react";
 import { ArrowRight } from "lucide-react";
 import { WhatsappIcon } from "./SocialIcons";
 import { T } from "./T";
-import { whatsappLink, whatsappMessages } from "@/content/site";
+import { getCmsSite } from "@/lib/cms/get";
+import { cmsWhatsappLink } from "@/lib/cms/links";
 
 type CtaBandProps = {
   title: ReactNode;
@@ -15,14 +16,16 @@ type CtaBandProps = {
   image?: string;
 };
 
-export function CtaBand({
+export async function CtaBand({
   title,
   text = "Tell us what you plan to do. An adviser will reply within one working day with the options and costs that fit.",
   primaryLabel = "Get my free setup plan",
   primaryHref = "/contact-us/",
-  whatsappMessage = whatsappMessages.general,
+  whatsappMessage,
   image = "/images/dubai-skyline-night.jpg",
 }: CtaBandProps) {
+  const site = await getCmsSite();
+  const wa = whatsappMessage ?? site.whatsappMessages.general;
   return (
     <section className="grain relative isolate overflow-hidden bg-olive-deep py-20 text-ivory sm:py-24">
       <Image src={image} alt="" fill sizes="100vw" className="-z-20 object-cover opacity-20" />
@@ -36,7 +39,7 @@ export function CtaBand({
           <Link href={primaryHref} className="btn btn-champagne">
             <T>{primaryLabel}</T> <ArrowRight className="size-4 rtl:-scale-x-100" />
           </Link>
-          <a href={whatsappLink(whatsappMessage)} target="_blank" rel="noopener noreferrer" className="btn btn-ghost-light">
+          <a href={cmsWhatsappLink(site, wa)} target="_blank" rel="noopener noreferrer" className="btn btn-ghost-light">
             <WhatsappIcon className="size-4" /> <T>Chat on WhatsApp</T>
           </a>
         </div>

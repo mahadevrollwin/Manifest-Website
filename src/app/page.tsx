@@ -24,21 +24,18 @@ import { ConsultationForm } from "@/components/ConsultationForm";
 import { FormationPackages } from "@/components/FormationPackages";
 import { LatestInsights } from "@/components/LatestInsights";
 import { WhatsappIcon } from "@/components/SocialIcons";
-import { coreServices, site, whatsappLink, whatsappMessages } from "@/content/site";
+import { getCms } from "@/lib/cms/get";
+import { cmsWhatsappLink } from "@/lib/cms/links";
 
-export const metadata: Metadata = {
-  title: { absolute: "Dubai Company Formation Services | Fast & Hassle-Free Setup" },
-  alternates: { canonical: "/" },
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const { home } = (await getCms()).pages;
+  return {
+    title: { absolute: home.metaTitle },
+    alternates: { canonical: "/" },
+  };
+}
 
-const heroPoints = [
-  "Mainland, free zone & offshore",
-  "Licence, visas, PRO & banking under one roof",
-  "Clear quote before you commit",
-  "Office in Bur Dubai, meet us in person",
-];
-
-const serviceIcons: Record<(typeof coreServices)[number]["key"], LucideIcon> = {
+const serviceIcons: Record<string, LucideIcon> = {
   formation: Building2,
   pro: Landmark,
   visa: Plane,
@@ -47,98 +44,6 @@ const serviceIcons: Record<(typeof coreServices)[number]["key"], LucideIcon> = {
   attestation: Languages,
 };
 
-const steps = [
-  { title: "Free consultation", text: "Tell us about your business, budget and visa needs. No obligation." },
-  {
-    title: "Your setup plan",
-    text: "We recommend the jurisdiction, licence and office option, with a full written quote.",
-  },
-  {
-    title: "We handle the approvals",
-    text: "Trade name, initial approval, documents and government submissions, with updates at every stage.",
-  },
-  { title: "Visas, bank & launch", text: "Residence visas, Emirates ID and bank account, so you are ready to trade." },
-];
-
-const zones = [
-  {
-    title: "Dubai Mainland",
-    href: "/dubai-mainland/",
-    text: "Trade anywhere in the UAE, work directly with government clients and open an office anywhere in Dubai. 100% foreign ownership is available for most activities.",
-    bestFor: "retail, services to UAE customers, contracting",
-  },
-  {
-    title: "Dubai Free Zone",
-    href: "/dubai-free-zone-business-setup/",
-    text: "100% ownership, fast setup and flexible office packages. Trading directly with the UAE mainland usually needs a distributor or an extra permit.",
-    bestFor: "global-facing and online businesses",
-  },
-  {
-    title: "Offshore",
-    href: "/contact-us/",
-    text: "A structure for holding assets and running international business from the UAE. It cannot trade inside the UAE or sponsor residence visas.",
-    bestFor: "holding companies, international trading",
-  },
-];
-
-const stats = [
-  { value: 4.9, decimals: 1, suffix: "", label: "Google rating" },
-  { value: 98, decimals: 0, suffix: "%", label: "Client satisfaction" },
-  { value: 92, decimals: 0, suffix: "%", label: "Customer retention rate" },
-  { value: 100, decimals: 0, suffix: "%", label: "Client happiness" },
-];
-
-const googleReviewsUrl =
-  "https://www.google.com/search?q=Manifest+Business+Services+Dubai+reviews&sei=nCcIa-LIN8HD5OUPiKCkwAw";
-
-// Real 5-star reviews from Manifest's Google Business profile (quotes are verbatim; longer ones are trimmed).
-const testimonials = [
-  {
-    quote:
-      "Outstanding service from start to finish! The team is highly professional, knowledgeable, and always ready to provide the right guidance. They made the entire business setup process smooth, transparent, and hassle-free.",
-    name: "Abdul Nafaay",
-    detail: "Google review",
-    rating: 5,
-  },
-  {
-    quote:
-      "We had a wonderful experience with Manifest Services from start to finish. The entire team was professional, helpful, responsive, and made the whole process incredibly smooth and stress-free for us.",
-    name: "Aishwarya Kapoor",
-    detail: "Google review · Local Guide",
-    rating: 5,
-  },
-  {
-    quote:
-      "Really grateful to Manifest Business Services for making my business setup journey so much easier. Thank you for your support, guidance, and patience throughout the process. Truly appreciated!",
-    name: "Seejan Dulal",
-    detail: "Google review",
-    rating: 5,
-  },
-];
-
-const whyManifest = [
-  {
-    title: "One team, end to end",
-    text: "Licence, visas, PRO, banking and accounting under one roof. No handoffs, no chasing three different agents.",
-  },
-  {
-    title: "Advice first, paperwork second",
-    text: "We recommend the structure that suits your plan, not the one that is easiest to sell.",
-  },
-  {
-    title: "Clear, itemised quotes",
-    text: "Government fees and our service fees are listed separately before you start.",
-  },
-  {
-    title: "Start before you land",
-    text: "Most of the process can be done remotely. Sign documents and track progress from anywhere.",
-  },
-  {
-    title: "Still here after setup",
-    text: "Renewals, compliance reminders and support as you hire and grow. Everything you share stays confidential.",
-  },
-];
-
 const authorities = [
   { src: "/images/authorities/trimmed/auth-1.png", name: "Dubai Courts", width: 237, height: 64 },
   { src: "/images/authorities/trimmed/auth-2.png", name: "Salem", width: 183, height: 67 },
@@ -146,65 +51,20 @@ const authorities = [
   { src: "/images/authorities/trimmed/auth-4.png", name: "Amer", width: 158, height: 98 },
 ];
 
-const faqs = [
-  {
-    question: "How long does company formation in Dubai take?",
-    answer: (
-      <p>
-        <T>
-          It depends on the jurisdiction and activity. The Dubai company registration process typically takes 3–7 working
-          days once your documents are ready. Visas and bank accounts take additional time.
-        </T>
-      </p>
-    ),
-  },
-  {
-    question: "How much does it cost to set up a company in Dubai?",
-    answer: (
-      <p>
-        <T>
-          Costs depend on the jurisdiction, licence type, office option and number of visas. We give you an itemised
-          quote before you commit.
-        </T>
-      </p>
-    ),
-  },
-  {
-    question: "Can I own 100% of a mainland company?",
-    answer: (
-      <p>
-        <T>
-          Yes, for most commercial and professional activities. A small number of activities still have ownership
-          conditions, and we check yours in the consultation.
-        </T>
-      </p>
-    ),
-  },
-  {
-    question: "Do I need to be in the UAE to set up my company?",
-    answer: (
-      <p>
-        <T>
-          Much of the process can start remotely. You will usually need to be in the UAE for the visa medical test and
-          Emirates ID biometrics.
-        </T>
-      </p>
-    ),
-  },
-  {
-    question: "Mainland or free zone: which is better for my business?",
-    answer: (
-      <p>
-        <T>
-          If most of your customers are in the UAE, mainland is usually the better fit. If you sell internationally or
-          online, a free zone is often simpler. We compare both for your plan.
-        </T>
-      </p>
-    ),
-  },
-];
+export default async function HomePage() {
+  const cms = await getCms();
+  const home = cms.pages.home;
+  const site = cms.site;
 
-export default function HomePage() {
+  const faqs = home.faqs.map((f) => ({
+    question: f.q,
+    answer: (
+      <p>
+        <T>{f.a}</T>
+      </p>
+    ),
+  }));
+
   return (
     <>
       {/* Hero */}
@@ -220,33 +80,30 @@ export default function HomePage() {
 
         <div className="container-luxe relative flex flex-1 flex-col justify-center pt-36 pb-20">
           <p className="eyebrow eyebrow-light animate-fade-up">
-            <T>Business setup in Dubai</T>
+            <T>{home.heroEyebrow}</T>
           </p>
           <h1 className="mt-6 max-w-3xl animate-fade-up text-[clamp(2.4rem,6vw,4rem)] leading-[1.05] [animation-delay:150ms]">
-            <T>Your Dubai company,</T> <br />
-            <T>set up properly from day one</T>
+            <T>{home.heroTitleLine1}</T> <br />
+            <T>{home.heroTitleLine2}</T>
           </h1>
           <p className="mt-7 max-w-xl animate-fade-up text-lg leading-relaxed text-ivory/85 [animation-delay:300ms] sm:text-xl">
-            <T>
-              Mainland, free zone or offshore. We help you choose the right licence, then handle the paperwork, visas
-              and bank account so you can start trading sooner.
-            </T>
+            <T>{home.heroIntro}</T>
           </p>
           <div className="mt-9 flex animate-fade-up flex-wrap gap-3 [animation-delay:450ms]">
             <Link href="#form" className="btn btn-champagne">
               <T>Book free consultation</T> <ArrowRight className="size-4 rtl:-scale-x-100" />
             </Link>
             <a
-              href={whatsappLink(whatsappMessages.general)}
+              href={cmsWhatsappLink(site, site.whatsappMessages.general)}
               target="_blank"
               rel="noopener noreferrer"
               className="btn btn-ghost-light"
             >
-              <WhatsappIcon className="size-4" /> <T>Chat on WhatsApp</T>
+              <WhatsappIcon className="size-4" /> <T>{home.ctaWhatsapp}</T>
             </a>
           </div>
           <ul className="mt-14 grid max-w-4xl animate-fade-up gap-x-8 gap-y-4 [animation-delay:600ms] sm:grid-cols-2 lg:grid-cols-4">
-            {heroPoints.map((point) => (
+            {home.heroPoints.map((point) => (
               <li key={point} className="flex items-start gap-2.5 text-[0.95rem] leading-snug text-ivory/85">
                 <Check className="mt-0.5 size-4 shrink-0 text-champagne" strokeWidth={2.2} />
                 <T>{point}</T>
@@ -344,13 +201,13 @@ export default function HomePage() {
       <section className="bg-olive-wash py-24 sm:py-28">
         <div className="container-luxe">
           <SectionHeading
-            eyebrow="Our services"
-            title="Everything you need to start and run a company in Dubai"
+            eyebrow={home.servicesEyebrow}
+            title={home.servicesTitle}
           />
 
           <div className="mt-14 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-            {coreServices.map((service, i) => {
-              const Icon = serviceIcons[service.key];
+            {site.coreServices.map((service, i) => {
+              const Icon = serviceIcons[service.key] ?? Building2;
               return (
                 <Reveal key={service.key} delay={(i % 3) * 100} className="h-full">
                   <Link
@@ -389,9 +246,9 @@ export default function HomePage() {
       {/* How it works */}
       <section className="bg-ivory py-24 sm:py-28">
         <div className="container-luxe">
-          <SectionHeading eyebrow="How it works" title="From first call to trade licence in four steps" />
+          <SectionHeading eyebrow={home.stepsEyebrow} title={home.stepsTitle} />
           <ol className="mt-14 grid gap-x-8 gap-y-10 sm:grid-cols-2 lg:grid-cols-4">
-            {steps.map((step, i) => (
+            {home.steps.map((step, i) => (
               <Reveal as="li" key={step.title} delay={i * 100}>
                 {/* The lift lives on an inner wrapper so it never fights Reveal's own transform. */}
                 <div className="group -mx-3 h-full border-t-2 border-olive-deep px-3 pt-6 pb-7 card-lift hover:bg-white">
@@ -423,12 +280,12 @@ export default function HomePage() {
         <div className="container-luxe">
           <SectionHeading
             tone="dark"
-            eyebrow="Business setup"
-            title="Mainland, free zone or offshore: which is right for you?"
+            eyebrow={home.zonesEyebrow}
+            title={home.zonesTitle}
             intro="The right choice depends on where your customers are, what you'll sell and how many visas you need. We'll compare them for your exact business in the free consultation."
           />
           <div className="mt-14 grid gap-5 lg:grid-cols-3">
-            {zones.map((zone, i) => (
+            {home.zones.map((zone, i) => (
               <Reveal key={zone.title} delay={i * 100} className="h-full">
                 <article className="group flex h-full flex-col gap-4 border border-ivory/5 bg-olive-deep p-8 card-lift card-lift-dark hover:bg-[#313a24]">
                   <h3 className="text-2xl text-ivory transition-colors duration-500 group-hover:text-champagne-light">
@@ -462,7 +319,7 @@ export default function HomePage() {
         <div className="container-luxe">
           <SectionHeading eyebrow="In numbers" title="Trusted by founders from around the world" />
           <dl className="mt-12 grid grid-cols-2 gap-x-6 gap-y-10 lg:grid-cols-4 lg:gap-8">
-            {stats.map((stat, i) => (
+            {home.stats.map((stat, i) => (
               <Reveal key={stat.label} delay={i * 100} className="flex flex-col-reverse border-s border-olive-deep/15 ps-6">
                 <dt className="mt-2 text-[0.95rem] font-medium text-ink-soft/85">
                   <T>{stat.label}</T>
@@ -480,7 +337,7 @@ export default function HomePage() {
       <section className="bg-ivory py-24 sm:py-28">
         <div className="container-luxe grid gap-16 lg:grid-cols-12 lg:gap-20">
           <div className="lg:col-span-5">
-            <SectionHeading eyebrow="Why Manifest" title="Why founders choose Manifest" />
+            <SectionHeading eyebrow={home.whyEyebrow} title={home.whyTitle} />
             <Reveal delay={150} className="relative mt-10 aspect-[4/3] overflow-hidden">
               <Image
                 src="/images/home-handshake.jpg"
@@ -492,7 +349,7 @@ export default function HomePage() {
             </Reveal>
           </div>
           <ol className="self-center lg:col-span-7">
-            {whyManifest.map((item, i) => (
+            {home.whyItems.map((item, i) => (
               <Reveal
                 as="li"
                 key={item.title}
@@ -527,10 +384,10 @@ export default function HomePage() {
       <section className="bg-olive-wash py-24 sm:py-28">
         <div className="container-luxe">
           <div className="flex flex-col gap-6 sm:flex-row sm:items-end sm:justify-between">
-            <SectionHeading eyebrow="Testimonials" title="What our clients say" />
+            <SectionHeading eyebrow={home.testimonialsEyebrow} title={home.testimonialsTitle} />
             <Reveal delay={100}>
               <a
-                href={googleReviewsUrl}
+                href={home.googleReviewsUrl}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="inline-flex items-center gap-1.5 text-sm font-semibold text-olive-deep underline decoration-champagne decoration-2 underline-offset-4 transition-colors hover:text-olive"
@@ -540,7 +397,7 @@ export default function HomePage() {
             </Reveal>
           </div>
           <ul className="mt-12 grid gap-6 md:grid-cols-3">
-            {testimonials.map((t, i) => (
+            {home.testimonials.map((t, i) => (
               <Reveal as="li" key={i} delay={i * 100}>
                 {/* The lift lives on an inner wrapper so it never fights Reveal's own transform. */}
                 <div className="group flex h-full flex-col border border-transparent bg-white p-7 shadow-[0_1px_2px_rgba(42,50,31,0.06),0_12px_32px_-16px_rgba(42,50,31,0.18)] card-lift sm:p-8">
@@ -614,10 +471,10 @@ export default function HomePage() {
         <div className="container-luxe grid gap-14 lg:grid-cols-12 lg:gap-20">
           <Reveal className="lg:col-span-5">
             <p className="eyebrow">
-              <T>FAQs</T>
+              <T>{home.faqEyebrow}</T>
             </p>
             <h2 className="mt-5 text-[2rem] leading-[1.12] text-olive-night sm:text-4xl lg:text-[2.75rem]">
-              <T>Questions founders ask us</T>
+              <T>{home.faqTitle}</T>
             </h2>
             <Link href="/faqs/" className="btn btn-ghost-dark mt-8">
               <T>See all FAQs</T>
@@ -634,20 +491,17 @@ export default function HomePage() {
         <div className="container-luxe grid gap-14 lg:grid-cols-12 lg:gap-20">
           <Reveal className="lg:col-span-5">
             <p className="eyebrow eyebrow-light">
-              <T>Free consultation</T>
+              <T>{home.consultEyebrow}</T>
             </p>
             <h2 className="mt-5 text-[2rem] leading-[1.12] text-ivory sm:text-4xl lg:text-[2.75rem]">
-              <T>Get your free setup plan</T>
+              <T>{home.consultTitle}</T>
             </h2>
             <p className="mt-5 text-lg leading-relaxed">
-              <T>
-                Tell us what you plan to do. An adviser will reply within one working day with the setup options and
-                costs that fit.
-              </T>
+              <T>{home.consultIntro}</T>
             </p>
             <div className="mt-12 flex flex-col gap-4 text-base">
               <h3 className="text-xl text-ivory">
-                <T>Visit us in Bur Dubai</T>
+                <T>{home.visitTitle}</T>
               </h3>
               <address className="leading-relaxed not-italic">
                 {site.addressLines.map((line, i) => (
@@ -668,7 +522,7 @@ export default function HomePage() {
               </p>
               <div className="relative mt-2 h-56 overflow-hidden bg-olive-deep">
                 <iframe
-                  title="Manifest Business Services office location — Fahidi Heights, Dubai"
+                  title={home.mapTitle}
                   src={site.mapEmbed}
                   className="absolute inset-0 size-full border-0 grayscale-[60%] sepia-[15%]"
                   loading="lazy"
@@ -679,7 +533,7 @@ export default function HomePage() {
           </Reveal>
           <Reveal delay={150} className="self-start lg:col-span-7">
             <div className="bg-ivory p-8 text-ink-soft sm:p-10">
-              <ConsultationForm variant="plan" />
+              <ConsultationForm variant="plan" interests={site.consultationInterests} />
             </div>
           </Reveal>
         </div>

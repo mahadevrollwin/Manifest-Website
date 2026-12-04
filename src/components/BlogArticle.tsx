@@ -1,10 +1,13 @@
 import type { Metadata } from "next";
+import { notFound } from "next/navigation";
 import { BlogArticleView } from "./BlogArticleView";
-import { getPost, postPath, posts } from "@/content/posts";
-import { site } from "@/content/site";
+import { postPath, type Post } from "@/content/posts";
+import { getCms } from "@/lib/cms/get";
 
-export function blogMetadata(slug: string): Metadata {
-  const post = getPost(slug);
+export async function blogMetadata(slug: string): Promise<Metadata> {
+  const cms = await getCms();
+  const post = cms.posts.find((p) => p.slug === slug);
+  if (!post) return {};
   return {
     title: { absolute: post.title },
     description: post.description,
@@ -19,25 +22,30 @@ export function blogMetadata(slug: string): Metadata {
   };
 }
 
-export function BlogArticle({ slug }: { slug: string }) {
-  const post = getPost(slug);
-  const related = posts.filter((p) => p.slug !== slug);
+export async function BlogArticle({ slug }: { slug: string }) {
+  const cms = await getCms();
+  const post = cms.posts.find((p) => p.slug === slug);
+  if (!post) notFound();
+
+  const related = cms.posts.filter((p) => p.slug !== slug) as Post[];
+  const articlePost = post as Post;
+  const site = cms.site;
 
   const articleJsonLd = {
     "@context": "https://schema.org",
     "@type": "BlogPosting",
-    headline: post.title,
-    description: post.description,
-    datePublished: post.date,
-    image: `${site.url}${post.image}`,
-    mainEntityOfPage: `${site.url}${postPath(post)}`,
+    headline: articlePost.title,
+    description: articlePost.description,
+    datePublished: articlePost.date,
+    image: `${site.url}${articlePost.image}`,
+    mainEntityOfPage: `${site.url}${postPath(articlePost)}`,
     author: { "@type": "Organization", name: site.name },
     publisher: { "@type": "Organization", name: site.name },
   };
 
   return (
     <>
-      <BlogArticleView post={post} related={related} />
+      <BlogArticleView post={articlePost} related={related} />
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(articleJsonLd) }} />
     </>
   );

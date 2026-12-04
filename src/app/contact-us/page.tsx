@@ -4,67 +4,48 @@ import { Reveal } from "@/components/Reveal";
 import { ConsultationForm } from "@/components/ConsultationForm";
 import { WhatsappIcon } from "@/components/SocialIcons";
 import { T } from "@/components/T";
-import { site, whatsappLink, whatsappMessages } from "@/content/site";
+import { getCms } from "@/lib/cms/get";
+import { cmsWhatsappLink } from "@/lib/cms/links";
 
-export const metadata: Metadata = {
-  title: { absolute: "Dubai Business Setup Consultation – Start Company with Experts" },
-  description:
-    "Book your Dubai business setup consultation today. Our experts guide you through company formation, licensing, and setup in the UAE.",
-  alternates: { canonical: "/contact-us/" },
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const { contact } = (await getCms()).pages;
+  return {
+    title: { absolute: contact.metaTitle },
+    description: contact.metaDescription,
+    alternates: { canonical: "/contact-us/" },
+  };
+}
 
-const interests = [
-  "Company formation",
-  "Dubai Mainland setup",
-  "Dubai Free Zone setup",
-  "Offshore company",
-  "PRO services",
-  "Visa services",
-  "Banking assistance",
-  "Accounting & bookkeeping",
-  "Attestation & translation",
-  "Other",
-];
+export default async function ContactPage() {
+  const cms = await getCms();
+  const contact = cms.pages.contact;
+  const site = cms.site;
 
-const steps = [
-  { n: "01", t: "We call you", d: "An adviser contacts you within one working day to understand your plan." },
-  {
-    n: "02",
-    t: "You get a setup plan",
-    d: "A written recommendation with an itemised quote, so you can compare with confidence.",
-  },
-  { n: "03", t: "You decide", d: "No pressure. When you are ready, we start the process." },
-];
-
-const directions =
-  "https://www.google.com/maps/search/?api=1&query=Fahidi+Heights+Sharaf+DG+Metro+Station+Dubai";
-
-export default function ContactPage() {
   return (
     <>
       <PageHero
-        eyebrow="Contact us"
-        title="Talk to a business setup adviser"
-        intro="Tell us what you plan to do. We'll reply within one working day with the setup options and costs that fit. No obligation."
-        image="/images/dubai-skyline-night.jpg"
-        imageAlt="Dubai skyline at night"
+        eyebrow={contact.heroEyebrow}
+        title={contact.heroTitle}
+        intro={contact.heroIntro}
+        image={contact.heroImage}
+        imageAlt={contact.heroImageAlt}
         crumbs={[{ label: "Home", href: "/" }, { label: "Contact" }]}
       />
 
       <section className="bg-ivory py-20 sm:py-24">
         <div className="container-luxe grid items-start gap-10 lg:grid-cols-12 lg:gap-14">
           <Reveal className="border border-olive-deep/10 bg-white p-7 sm:p-10 lg:col-span-7">
-            <h2 className="text-2xl text-olive-deep sm:text-[1.75rem]"><T>Get your free setup plan</T></h2>
+            <h2 className="text-2xl text-olive-deep sm:text-[1.75rem]"><T>{contact.formTitle}</T></h2>
             <div className="mt-8">
-              <ConsultationForm variant="plan" interests={interests} />
+              <ConsultationForm variant="plan" interests={contact.interests} />
             </div>
           </Reveal>
 
           <div className="flex min-w-0 flex-col gap-6 lg:col-span-5">
             <Reveal delay={100} className="flex flex-col gap-5 border border-transparent bg-olive-night p-7 text-ivory card-lift card-lift-dark sm:p-8">
-              <h2 className="text-xl sm:text-[1.4rem]"><T>Reach us directly</T></h2>
+              <h2 className="text-xl sm:text-[1.4rem]"><T>{contact.reachTitle}</T></h2>
               <a
-                href={whatsappLink(whatsappMessages.general)}
+                href={cmsWhatsappLink(site, site.whatsappMessages.general)}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="btn btn-champagne"
@@ -105,7 +86,7 @@ export default function ContactPage() {
                 />
               </div>
               <a
-                href={directions}
+                href={contact.directionsUrl}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="mt-4 inline-block font-semibold text-olive underline decoration-champagne underline-offset-4 hover:text-olive-deep"
@@ -120,10 +101,10 @@ export default function ContactPage() {
       <section className="bg-olive-wash py-20 sm:py-24">
         <div className="container-luxe">
           <Reveal>
-            <h2 className="text-3xl text-olive-deep sm:text-4xl"><T>What happens next</T></h2>
+            <h2 className="text-3xl text-olive-deep sm:text-4xl"><T>{contact.stepsTitle}</T></h2>
           </Reveal>
           <ol className="mt-10 grid gap-x-8 gap-y-10 md:grid-cols-3">
-            {steps.map((s, i) => (
+            {contact.steps.map((s, i) => (
               <Reveal as="li" key={s.n} delay={i * 90}>
                 <div className="-mx-3 h-full border-t-2 border-olive-deep px-3 pt-5 pb-6 card-lift hover:bg-white">
                   <span className="text-3xl font-bold text-champagne">{s.n}</span>

@@ -22,7 +22,8 @@ import { Reveal } from "./Reveal";
 import { Accordion } from "./Accordion";
 import { WhatsappIcon } from "./SocialIcons";
 import { Rich, T } from "./T";
-import { whatsappLink, whatsappMessages } from "@/content/site";
+import { getCmsSite } from "@/lib/cms/get";
+import { cmsWhatsappLink } from "@/lib/cms/links";
 
 // Icons for the "Related services" cards. The first six match the homepage "Our services" cards.
 const relatedIcons: Record<string, LucideIcon> = {
@@ -77,8 +78,9 @@ export type ServicePageData = {
   ctaImage?: string;
 };
 
-export function ServicePage({ page }: { page: ServicePageData }) {
-  const wa = page.whatsappMessage ?? whatsappMessages.general;
+export async function ServicePage({ page }: { page: ServicePageData }) {
+  const site = await getCmsSite();
+  const wa = page.whatsappMessage ?? site.whatsappMessages.general;
   const faqJsonLd = {
     "@context": "https://schema.org",
     "@type": "FAQPage",
@@ -103,7 +105,7 @@ export function ServicePage({ page }: { page: ServicePageData }) {
         <Link href="/contact-us/" className="btn btn-champagne">
           <T>Book free consultation</T> <ArrowRight className="size-4 rtl:-scale-x-100" />
         </Link>
-        <a href={whatsappLink(wa)} target="_blank" rel="noopener noreferrer" className="btn btn-ghost-light">
+        <a href={cmsWhatsappLink(site, wa)} target="_blank" rel="noopener noreferrer" className="btn btn-ghost-light">
           <WhatsappIcon className="size-4" /> <T>Chat on WhatsApp</T>
         </a>
       </PageHero>
