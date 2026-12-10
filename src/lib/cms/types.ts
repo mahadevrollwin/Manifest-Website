@@ -255,9 +255,10 @@ export type CmsLegalPage = CmsBasicPageHero & {
 
 export type CmsSitemapPage = CmsBasicPageHero & {
   groups: { title: string; links: { label: string; href: string }[] }[];
-  /** Also list every published blog post. */
-  showBlogPosts: boolean;
+  /** Heading of the group that links to the blog index. */
   blogTitle: string;
+  /** Heading of the "free setup plan" form beside the links. */
+  formTitle: string;
 };
 
 export type CmsDocument = {

@@ -451,6 +451,6 @@ export const sitemapPage: CmsSitemapPage = {
       ],
     },
   ],
-  showBlogPosts: true,
   blogTitle: "Insights & guides",
+  formTitle: "Get your free setup plan",
 };
