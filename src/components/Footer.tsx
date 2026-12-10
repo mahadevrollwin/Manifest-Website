@@ -60,14 +60,7 @@ export function Footer() {
               {legalLinks.map((link, i) => (
                 <li key={`${link.href}-${i}`} className="flex items-center">
                   {i > 0 && <span aria-hidden className="mx-5 hidden h-4 w-px bg-ivory/30 sm:block" />}
-                  <LocaleLink
-                    href={link.href}
-                    className={
-                      link.accent
-                        ? "font-medium text-champagne transition-colors hover:text-champagne-light"
-                        : "text-ivory/75 transition-colors hover:text-champagne"
-                    }
-                  >
+                  <LocaleLink href={link.href} className="text-ivory/75 transition-colors hover:text-champagne">
                     <T>{link.label}</T>
                   </LocaleLink>
                 </li>

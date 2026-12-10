@@ -15,7 +15,7 @@ export const cmsAdminSections: CmsAdminSection[] = [
   { id: "disclaimer", label: "Disclaimer", description: "Hero, intro and disclaimer sections", path: "pages.disclaimer" },
   { id: "copyright", label: "Copyright", description: "Hero, intro and copyright sections", path: "pages.copyright" },
   { id: "sitemap-page", label: "Sitemap page", description: "Hero and grouped page links", path: "pages.sitemap" },
-  { id: "footer-legal-links", label: "Footer legal links", description: "Bottom footer row: labels, links and accent", path: "site.footerLegalLinks" },
+  { id: "footer-legal-links", label: "Footer legal links", description: "Bottom footer row: labels and links", path: "site.footerLegalLinks" },
   { id: "faqs", label: "FAQ groups", description: "All FAQ categories and answers", path: "faqs" },
   { id: "packages", label: "Formation packages", description: "Package names, features and prices", path: "packages" },
   { id: "posts", label: "Blog posts", description: "Titles, excerpts, images and HTML bodies", path: "posts" },

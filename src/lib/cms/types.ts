@@ -61,8 +61,7 @@ export type CmsPackage = {
 };
 
 export type CmsNavLink = { label: string; href: string; description?: string };
-/** `accent` shows the link in the brand accent colour (used for Sitemap). */
-export type CmsFooterLegalLink = { label: string; href: string; accent: boolean };
+export type CmsFooterLegalLink = { label: string; href: string };
 export type CmsNavItem = CmsNavLink & { children?: CmsNavLink[] };
 
 export type CmsSite = {

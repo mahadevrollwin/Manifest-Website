@@ -12,12 +12,12 @@ const LAST_UPDATED = "10 December 2026";
 
 /** The row of links at the very bottom of the footer. */
 export const footerLegalLinks: CmsFooterLegalLink[] = [
-  { label: "Client Stories", href: "/client-stories/", accent: false },
-  { label: "Privacy Policy", href: "/privacy-policy/", accent: false },
-  { label: "T&C", href: "/terms-and-conditions/", accent: false },
-  { label: "Disclaimer", href: "/disclaimer/", accent: false },
-  { label: "Copyright", href: "/copyright/", accent: false },
-  { label: "Sitemap", href: "/sitemap/", accent: true },
+  { label: "Client Stories", href: "/client-stories/" },
+  { label: "Privacy Policy", href: "/privacy-policy/" },
+  { label: "T&C", href: "/terms-and-conditions/" },
+  { label: "Disclaimer", href: "/disclaimer/" },
+  { label: "Copyright", href: "/copyright/" },
+  { label: "Sitemap", href: "/sitemap/" },
 ];
 
 export const clientStoriesPage: CmsClientStoriesPage = {
