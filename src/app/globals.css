@@ -55,6 +55,8 @@
 
 @layer base {
   html {
+    /* Matches the dark heroes, so any gap before the page paints (or overscroll) is never white. */
+    background-color: var(--color-olive-night);
     scroll-behavior: smooth;
     -webkit-tap-highlight-color: transparent;
   }

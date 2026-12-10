@@ -2,6 +2,8 @@
 
 import Image from "next/image";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
+import type { MouseEvent } from "react";
 import { ArrowLeft, ArrowUpRight, Clock } from "lucide-react";
 import { Reveal } from "./Reveal";
 import { ConsultationForm } from "./ConsultationForm";
@@ -13,8 +15,21 @@ import { formatPostDate, formatReadingTime, localizePost } from "@/content/posts
 
 /** Language-dependent rendering of a blog article. Receives the English posts and localizes them in the browser. */
 export function BlogArticleView({ post: englishPost, related: englishRelated }: { post: Post; related: Post[] }) {
-  const { lang, tr } = useLang();
+  const { lang, tr, localePath } = useLang();
+  const router = useRouter();
   const post = localizePost(englishPost, lang);
+
+  // The article body is CMS HTML, so its internal links are plain <a> tags. Route them
+  // client-side like next/link does, instead of reloading the whole document.
+  const onArticleClick = (e: MouseEvent<HTMLElement>) => {
+    if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    const a = (e.target as Element).closest("a");
+    if (!a || (a.target && a.target !== "_self") || a.hasAttribute("download")) return;
+    const url = new URL(a.href, window.location.href);
+    if (url.origin !== window.location.origin || /\.[a-z0-9]+$/i.test(url.pathname)) return;
+    e.preventDefault();
+    router.push(localePath(url.pathname) + url.search + url.hash);
+  };
   const related = englishRelated.map((p) => localizePost(p, lang));
 
   return (
@@ -53,7 +68,7 @@ export function BlogArticleView({ post: englishPost, related: englishRelated }: 
 
       <section className="bg-ivory pt-16 pb-24 sm:pt-20 sm:pb-32">
         <div className="container-luxe grid max-w-6xl gap-16 lg:grid-cols-[1fr_20rem]">
-          <article className="prose-luxe" dangerouslySetInnerHTML={{ __html: post.html }} />
+          <article className="prose-luxe" onClick={onArticleClick} dangerouslySetInnerHTML={{ __html: post.html }} />
           <aside className="space-y-8 lg:sticky lg:top-28 lg:self-start">
             <div className="border border-transparent bg-olive-deep p-8 text-ivory card-lift card-lift-dark">
               <p className="eyebrow eyebrow-light">
