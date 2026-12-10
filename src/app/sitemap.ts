@@ -10,6 +10,9 @@ import { withLocale } from "@/lib/i18n/locale-path";
  */
 const SITE_LASTMOD = "2026-12-04T13:16:19+00:00";
 
+/** Client stories, legal pages and HTML sitemap were added on this date. */
+const LEGAL_LASTMOD = "2026-12-10T00:00:00+00:00";
+
 type StaticRoute = {
   path: string;
   priority: number;
@@ -37,6 +40,16 @@ const primaryRoutes: StaticRoute[] = [
 const secondaryRoutes: StaticRoute[] = [
   { path: "/dubai-offshore-company-formation/", priority: 0.64 },
   { path: "/services/attestation-translation-dubai/", priority: 0.64 },
+  { path: "/client-stories/", priority: 0.64 },
+];
+
+/** Legal and utility pages. */
+const utilityRoutes: StaticRoute[] = [
+  { path: "/privacy-policy/", priority: 0.3, changeFrequency: "yearly" },
+  { path: "/terms-and-conditions/", priority: 0.3, changeFrequency: "yearly" },
+  { path: "/disclaimer/", priority: 0.3, changeFrequency: "yearly" },
+  { path: "/copyright/", priority: 0.3, changeFrequency: "yearly" },
+  { path: "/sitemap/", priority: 0.3, changeFrequency: "monthly" },
 ];
 
 function entry(
@@ -77,5 +90,6 @@ export default function sitemap(): MetadataRoute.Sitemap {
     ...primaryRoutes.flatMap((r) => bilingual(r.path, r.priority, SITE_LASTMOD, r.changeFrequency ?? "monthly")),
     ...posts.flatMap((post) => bilingual(postPath(post), 0.8, toLastmod(post.date), "yearly")),
     ...secondaryRoutes.flatMap((r) => bilingual(r.path, r.priority, SITE_LASTMOD, r.changeFrequency ?? "monthly")),
+    ...utilityRoutes.flatMap((r) => bilingual(r.path, r.priority, LEGAL_LASTMOD, r.changeFrequency ?? "yearly")),
   ];
 }

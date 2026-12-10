@@ -209,6 +209,20 @@ async function writeGithub(doc: CmsDocument) {
   }
 }
 
+/**
+ * Content published before a section existed (e.g. the legal pages) has no value for it.
+ * Fill any missing top-level site fields and pages from the built-in defaults so new pages
+ * render and appear in the admin editor without a manual migration.
+ */
+function withMissingDefaults(stored: CmsDocument): CmsDocument {
+  const defaults = buildDefaultCmsDocument();
+  return {
+    ...stored,
+    site: { ...defaults.site, ...stored.site },
+    pages: { ...defaults.pages, ...stored.pages },
+  };
+}
+
 /** Returns the published CMS document, or the built-in defaults when nothing is published yet. */
 export async function loadCmsDocument(): Promise<CmsDocument> {
   try {
@@ -221,7 +235,7 @@ export async function loadCmsDocument(): Promise<CmsDocument> {
           : mode === "github"
             ? await readGithub()
             : await readLocal();
-    if (stored?.version === 1 && stored.site && stored.pages) return stored;
+    if (stored?.version === 1 && stored.site && stored.pages) return withMissingDefaults(stored);
   } catch (error) {
     console.error("[cms] Failed to load stored content; using defaults.", error);
   }

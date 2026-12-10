@@ -61,6 +61,8 @@ export type CmsPackage = {
 };
 
 export type CmsNavLink = { label: string; href: string; description?: string };
+/** `accent` shows the link in the brand accent colour (used for Sitemap). */
+export type CmsFooterLegalLink = { label: string; href: string; accent: boolean };
 export type CmsNavItem = CmsNavLink & { children?: CmsNavLink[] };
 
 export type CmsSite = {
@@ -94,6 +96,8 @@ export type CmsSite = {
   mainNav: CmsNavItem[];
   footerQuickLinks: CmsNavLink[];
   footerServiceLinks: CmsNavLink[];
+  /** Bottom footer row: client stories, legal pages and sitemap. */
+  footerLegalLinks: CmsFooterLegalLink[];
   whatsappMessages: {
     general: string;
     banking: string;
@@ -209,6 +213,54 @@ export type CmsSimpleHeroPage = {
   };
 };
 
+/** Shared hero + SEO fields for the client stories, legal and sitemap pages. */
+type CmsBasicPageHero = {
+  metaTitle: string;
+  metaDescription: string;
+  heroEyebrow: string;
+  heroTitle: string;
+  heroIntro: string;
+  heroImage: string;
+  heroImageAlt: string;
+};
+
+export type CmsClientStoriesPage = CmsBasicPageHero & {
+  introEyebrow: string;
+  introTitle: string;
+  introText: string;
+  stories: {
+    name: string;
+    detail: string;
+    service: string;
+    quote: string;
+    rating: number;
+    /** Optional client photo or company logo. */
+    image: string;
+    imageAlt: string;
+  }[];
+  reviewsLabel: string;
+  reviewsUrl: string;
+  ctaTitle: string;
+  ctaImage: string;
+};
+
+/** Privacy policy, terms, disclaimer and copyright pages. */
+export type CmsLegalPage = CmsBasicPageHero & {
+  lastUpdated: string;
+  intro: string;
+  /** Body text: blank line between paragraphs, "- " at the start of a line for a bullet. */
+  sections: { heading: string; body: string }[];
+  ctaTitle: string;
+  ctaImage: string;
+};
+
+export type CmsSitemapPage = CmsBasicPageHero & {
+  groups: { title: string; links: { label: string; href: string }[] }[];
+  /** Also list every published blog post. */
+  showBlogPosts: boolean;
+  blogTitle: string;
+};
+
 export type CmsDocument = {
   version: 1;
   updatedAt: string;
@@ -223,6 +275,12 @@ export type CmsDocument = {
     servicesIndex: CmsSimpleHeroPage;
     faqsPage: CmsSimpleHeroPage;
     blogIndex: CmsSimpleHeroPage;
+    clientStories: CmsClientStoriesPage;
+    privacyPolicy: CmsLegalPage;
+    terms: CmsLegalPage;
+    disclaimer: CmsLegalPage;
+    copyright: CmsLegalPage;
+    sitemap: CmsSitemapPage;
   };
   servicePages: Record<string, CmsServicePage>;
   /** Free-zone-only media strips managed as plain data. */

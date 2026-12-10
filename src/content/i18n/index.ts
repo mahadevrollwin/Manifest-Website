@@ -6,6 +6,7 @@ import { setupAr } from "./setup";
 import { blogAr } from "./blog";
 import { faqAr } from "./faq";
 import { assistantAr } from "./assistant";
+import { legalAr } from "./legal";
 
 export type { Lang } from "./common";
 
@@ -22,4 +23,5 @@ export const ar: Record<string, string> = {
   ...blogAr,
   ...faqAr,
   ...assistantAr,
+  ...legalAr,
 };

@@ -9,6 +9,7 @@ import { useCmsSite } from "./cms/SiteProvider";
 export function Footer() {
   const site = useCmsSite();
   const socialLinks = buildSocialLinks(site.social);
+  const legalLinks = site.footerLegalLinks ?? [];
 
   return (
     <footer className="relative overflow-hidden bg-olive-night text-ivory">
@@ -52,6 +53,28 @@ export function Footer() {
             </ul>
           </div>
         </div>
+
+        {legalLinks.length > 0 && (
+          <nav aria-label="Legal and information" className="border-t border-ivory/15 py-6">
+            <ul className="flex flex-wrap items-center justify-center gap-x-5 gap-y-2 text-[0.9rem] sm:gap-x-0">
+              {legalLinks.map((link, i) => (
+                <li key={`${link.href}-${i}`} className="flex items-center">
+                  {i > 0 && <span aria-hidden className="mx-5 hidden h-4 w-px bg-ivory/30 sm:block" />}
+                  <LocaleLink
+                    href={link.href}
+                    className={
+                      link.accent
+                        ? "font-medium text-champagne transition-colors hover:text-champagne-light"
+                        : "text-ivory/75 transition-colors hover:text-champagne"
+                    }
+                  >
+                    <T>{link.label}</T>
+                  </LocaleLink>
+                </li>
+              ))}
+            </ul>
+          </nav>
+        )}
 
         <div className="flex flex-col gap-3 border-t border-ivory/15 py-8 text-[0.8rem] text-ivory/60 sm:flex-row sm:items-center sm:justify-between">
           <p>

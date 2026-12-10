@@ -10,6 +10,15 @@ import {
   site,
   whatsappMessages,
 } from "@/content/site";
+import {
+  clientStoriesPage,
+  copyrightPage,
+  disclaimerPage,
+  footerLegalLinks,
+  privacyPolicyPage,
+  sitemapPage,
+  termsPage,
+} from "@/content/legal";
 import type { CmsDocument } from "./types";
 import servicePagesJson from "./seed/service-pages.json";
 
@@ -38,6 +47,7 @@ export function buildDefaultCmsDocument(): CmsDocument {
       mainNav: JSON.parse(JSON.stringify(mainNav)),
       footerQuickLinks: footerQuickLinks.map((l) => ({ ...l })),
       footerServiceLinks: footerServiceLinks.map((l) => ({ ...l })),
+      footerLegalLinks: footerLegalLinks.map((l) => ({ ...l })),
       whatsappMessages: { ...whatsappMessages },
     },
     packages: formationPackages.map((p) => ({ ...p, features: [...p.features] })),
@@ -413,6 +423,12 @@ export function buildDefaultCmsDocument(): CmsDocument {
         ctaTitle: "Prefer to talk it through?",
         ctaImage: "/images/dubai-aerial-night.jpg",
       },
+      clientStories: structuredClone(clientStoriesPage),
+      privacyPolicy: structuredClone(privacyPolicyPage),
+      terms: structuredClone(termsPage),
+      disclaimer: structuredClone(disclaimerPage),
+      copyright: structuredClone(copyrightPage),
+      sitemap: structuredClone(sitemapPage),
     },
     servicePages: servicePagesJson as CmsDocument["servicePages"],
     freeZoneExtras: {

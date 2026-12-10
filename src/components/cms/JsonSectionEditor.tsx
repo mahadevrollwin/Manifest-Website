@@ -129,7 +129,12 @@ function Field({
                 : typeof prototype === "number"
                   ? 0
                   : prototype && typeof prototype === "object"
-                    ? Object.fromEntries(Object.keys(prototype as object).map((k) => [k, ""]))
+                    ? Object.fromEntries(
+                        Object.entries(prototype as object).map(([k, v]) => [
+                          k,
+                          typeof v === "boolean" ? false : typeof v === "number" ? 0 : Array.isArray(v) ? [] : "",
+                        ]),
+                      )
                     : "";
             onChange([...value, blank]);
           }}
