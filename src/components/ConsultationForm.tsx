@@ -13,6 +13,11 @@ type ConsultationFormProps = {
   variant?: "default" | "plan";
   /** Override the list of services shown in the "interested in" select. */
   interests?: readonly string[];
+  /**
+   * Lay the fields out by the form's own width (CSS container queries) instead of the viewport.
+   * Use where the form sits in a narrow column; Home and Contact keep the viewport layout.
+   */
+  fluid?: boolean;
 };
 
 export function ConsultationForm({
@@ -20,6 +25,7 @@ export function ConsultationForm({
   defaultInterest = "",
   variant = "default",
   interests,
+  fluid = false,
 }: ConsultationFormProps) {
   const site = useCmsSite();
   const interestOptions = interests ?? site.consultationInterests;
@@ -31,6 +37,12 @@ export function ConsultationForm({
   const plan = variant === "plan";
   const field = `field ${dark ? "field-dark" : ""}`;
   const label = `block text-sm font-semibold ${dark ? "text-champagne" : "text-olive-deep"}`;
+  // Two columns once there is room: by viewport (default) or by the form's own width (fluid).
+  const grid = fluid ? "grid gap-7 @min-[34rem]:grid-cols-2" : "grid gap-7 sm:grid-cols-2";
+  const span2 = fluid ? "@min-[34rem]:col-span-2" : "sm:col-span-2";
+  const footerRow = fluid
+    ? "flex flex-col gap-4 @min-[34rem]:col-span-2 @min-[37rem]:flex-row @min-[37rem]:items-center @min-[37rem]:justify-between"
+    : "flex flex-col gap-4 sm:col-span-2 sm:flex-row sm:items-center sm:justify-between";
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -103,8 +115,8 @@ export function ConsultationForm({
     );
   }
 
-  return (
-    <form onSubmit={handleSubmit} className="grid gap-7 sm:grid-cols-2">
+  const formElement = (
+    <form onSubmit={handleSubmit} className={grid}>
       {/* Honeypot: hidden from people, tempting to bots. */}
       <div aria-hidden="true" className="absolute -start-[9999px] h-0 w-0 overflow-hidden">
         <label htmlFor="cf-website">Website</label>
@@ -158,7 +170,7 @@ export function ConsultationForm({
           />
         </div>
       )}
-      <div className={plan ? "sm:col-span-2" : ""}>
+      <div className={plan ? span2 : ""}>
         <label htmlFor="cf-interest" className={label}>
           {tr("I'm interested in *")}
         </label>
@@ -173,7 +185,7 @@ export function ConsultationForm({
           ))}
         </select>
       </div>
-      <div className="sm:col-span-2">
+      <div className={span2}>
         <label htmlFor="cf-message" className={label}>
           {plan ? tr("Tell us about your business (optional)") : tr("How can we help?")}
         </label>
@@ -186,7 +198,7 @@ export function ConsultationForm({
         />
       </div>
       {plan && (
-        <label className="flex items-start gap-3 text-sm leading-snug text-ink-soft/85 sm:col-span-2">
+        <label className={`flex items-start gap-3 text-sm leading-snug text-ink-soft/85 ${span2}`}>
           <input type="checkbox" name="consent" required className="mt-0.5 size-[1.125rem] accent-olive-deep" />
           {tr("I agree to Manifest contacting me about my enquiry.")}
         </label>
@@ -194,12 +206,12 @@ export function ConsultationForm({
       {error && (
         <p
           role="alert"
-          className={`border-s-2 border-champagne ps-4 text-sm leading-relaxed sm:col-span-2 ${dark ? "text-ivory" : "text-olive-deep"}`}
+          className={`border-s-2 border-champagne ps-4 text-sm leading-relaxed ${span2} ${dark ? "text-ivory" : "text-olive-deep"}`}
         >
           {tr("Something went wrong. Please try again.")}
         </p>
       )}
-      <div className="flex flex-col gap-4 sm:col-span-2 sm:flex-row sm:items-center sm:justify-between">
+      <div className={footerRow}>
         <p className={`text-xs ${dark ? "text-ivory/60" : "text-ink-soft/70"}`}>
           {plan
             ? tr("Confidential · No obligation · Reply within one working day")
@@ -217,4 +229,6 @@ export function ConsultationForm({
       </div>
     </form>
   );
+
+  return fluid ? <div className="@container">{formElement}</div> : formElement;
 }

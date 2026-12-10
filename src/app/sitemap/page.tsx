@@ -36,10 +36,10 @@ export default async function SitemapPage() {
       />
 
       <section className="bg-ivory py-20 sm:py-24">
-        <div className="container-luxe grid items-start gap-14 lg:grid-cols-12 lg:gap-14">
-          <div className="grid gap-x-10 gap-y-14 sm:grid-cols-2 lg:col-span-6 xl:col-span-7">
+        <div className="container-luxe grid items-start gap-14 xl:grid-cols-12">
+          <div className="grid gap-x-10 gap-y-14 sm:grid-cols-2 lg:grid-cols-3 xl:col-span-5 xl:grid-cols-2">
             {groups.map((group, i) => (
-              <Reveal key={i} delay={(i % 2) * 100}>
+              <Reveal key={i} delay={(i % 3) * 100}>
                 <nav aria-label={group.title}>
                   <h2 className="border-b border-olive-deep/15 pb-4 text-2xl text-olive-deep">
                     <T>{group.title}</T>
@@ -70,13 +70,13 @@ export default async function SitemapPage() {
           {/* Same form, handler and /api/contact/ submission as the Home and Contact pages. */}
           <Reveal
             delay={150}
-            className="border border-olive-deep/10 bg-white p-7 sm:p-10 lg:sticky lg:top-28 lg:col-span-6 xl:col-span-5"
+            className="w-full max-w-3xl border border-olive-deep/10 bg-white p-7 sm:p-10 xl:sticky xl:top-28 xl:col-span-7 xl:max-w-none"
           >
             <h2 className="text-2xl text-olive-deep sm:text-[1.75rem]">
               <T>{page.formTitle || "Get your free setup plan"}</T>
             </h2>
             <div className="mt-8">
-              <ConsultationForm variant="plan" interests={cms.site.consultationInterests} />
+              <ConsultationForm variant="plan" interests={cms.site.consultationInterests} fluid />
             </div>
           </Reveal>
         </div>
