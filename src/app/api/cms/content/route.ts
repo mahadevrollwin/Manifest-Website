@@ -59,7 +59,7 @@ export async function PUT(request: Request) {
 
   try {
     const saved = await saveCmsDocument(next);
-    // Bust any residual caches; public pages also read CMS at request time.
+    // Expire the cached CMS document and the prerendered pages built from it.
     try {
       updateTag("cms");
     } catch {

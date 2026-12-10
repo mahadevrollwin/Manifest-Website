@@ -36,7 +36,7 @@ export async function publishCmsSection(path: string, value: unknown): Promise<P
     const current = await loadCmsDocument();
     const next = setAtPath(current, path, value);
     const saved = await saveCmsDocument(next);
-    // Expire any residual caches; public pages also read CMS at request time.
+    // Expire the cached CMS document and the prerendered pages built from it.
     updateTag("cms");
     revalidatePath("/", "layout");
     revalidatePath("/");

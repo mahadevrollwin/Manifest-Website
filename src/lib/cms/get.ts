@@ -1,13 +1,19 @@
-import { connection } from "next/server";
+import { cacheLife, cacheTag } from "next/cache";
 import { loadCmsDocument } from "./store";
 import type { CmsDocument, CmsServicePage, CmsSite } from "./types";
 
 /**
- * Published CMS document — always loaded at request time so admin publishes
- * show on the live site without waiting on ISR / tag cache.
+ * Published CMS document, cached so every public page is prerendered and a link
+ * prefetch carries the whole page: navigation is instant, with no loading screen.
+ *
+ * Publishing in the admin calls `updateTag("cms")` (or `revalidateTag("cms")` from the
+ * route handler), which expires this entry and the prerendered pages built from it, so
+ * edits still go live on the next request. The hourly revalidate is only a safety net.
  */
 export async function getCms(): Promise<CmsDocument> {
-  await connection();
+  "use cache";
+  cacheTag("cms");
+  cacheLife("hours");
   return loadCmsDocument();
 }
 
