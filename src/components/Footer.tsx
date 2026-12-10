@@ -56,10 +56,14 @@ export function Footer() {
 
         {legalLinks.length > 0 && (
           <nav aria-label="Legal and information" className="border-t border-ivory/15 py-6">
-            <ul className="flex flex-wrap items-center justify-center gap-x-5 gap-y-2 text-[0.9rem] sm:gap-x-0">
+            {/* Phones: tidy 2- or 3-column grid with dividers between columns. md+: one centered row with dividers. */}
+            <ul className="mx-auto grid max-w-md grid-cols-2 gap-y-3 text-[0.9rem] min-[480px]:max-w-xl min-[480px]:grid-cols-3 md:flex md:max-w-none md:flex-wrap md:items-center md:justify-center md:gap-y-2">
               {legalLinks.map((link, i) => (
-                <li key={`${link.href}-${i}`} className="flex items-center">
-                  {i > 0 && <span aria-hidden className="mx-5 hidden h-4 w-px bg-ivory/30 sm:block" />}
+                <li
+                  key={`${link.href}-${i}`}
+                  className="flex items-center justify-center border-ivory/20 px-2 text-center max-[480px]:even:border-s min-[480px]:max-md:[&:not(:nth-child(3n+1))]:border-s md:border-0 md:px-0"
+                >
+                  {i > 0 && <span aria-hidden className="mx-5 hidden h-4 w-px bg-ivory/30 md:block" />}
                   <LocaleLink href={link.href} className="text-ivory/75 transition-colors hover:text-champagne">
                     <T>{link.label}</T>
                   </LocaleLink>
