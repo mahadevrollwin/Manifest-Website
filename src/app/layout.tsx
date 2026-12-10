@@ -38,6 +38,9 @@ export const metadata: Metadata = {
   description:
     "Looking for Dubai Company Formation? We handle from company setup to compliance, helping you launch and grow your business with ease.",
   applicationName: "Manifest Business Services",
+  verification: {
+    google: "BndMKSPStsOyd-tlE1yiE2_84813lM_3IMuKSz9f2is",
+  },
   openGraph: {
     type: "website",
     siteName: "Manifest Business Services",
