@@ -1,3 +1,4 @@
+import { Fragment } from "react";
 import type { Metadata } from "next";
 import { PageHero } from "./PageHero";
 import { CtaBand } from "./CtaBand";
@@ -13,7 +14,53 @@ export function legalPageMetadata(page: CmsLegalPage, canonical: string): Metada
   };
 }
 
-/** Splits CMS body text into paragraphs and bullet lists ("- " lines). */
+const LINK_PATTERN = /(https?:\/\/[^\s)]+[^\s).,;:]|[\w.+-]+@[\w-]+\.[\w.-]*\w)/g;
+
+/** Plain text with URLs and email addresses turned into links. */
+function Linkified({ text }: { text: string }) {
+  const parts = text.split(LINK_PATTERN);
+  if (parts.length === 1) return <T>{text}</T>;
+  return (
+    <>
+      {parts.map((part, i) => {
+        if (i % 2 === 0) return part ? <Fragment key={i}>{part}</Fragment> : null;
+        const isEmail = !part.startsWith("http");
+        return (
+          <a
+            key={i}
+            href={isEmail ? `mailto:${part}` : part}
+            className="break-words text-olive-deep underline decoration-champagne decoration-2 underline-offset-4 transition-colors hover:text-olive"
+          >
+            <bdi dir="ltr">{part}</bdi>
+          </a>
+        );
+      })}
+    </>
+  );
+}
+
+/** One line of CMS text: **bold** runs, links, plain text. */
+function Inline({ text }: { text: string }) {
+  const parts = text.split(/\*\*(.+?)\*\*/g);
+  return (
+    <>
+      {parts.map((part, i) =>
+        i % 2 === 1 ? (
+          <strong key={i} className="font-semibold text-olive-night">
+            <Linkified text={part} />
+          </strong>
+        ) : part ? (
+          <Linkified key={i} text={part} />
+        ) : null,
+      )}
+    </>
+  );
+}
+
+/**
+ * Renders CMS body text. Blocks are separated by a blank line: "- " lines make a bullet list,
+ * "### " makes a subheading, anything else is a paragraph whose single line breaks are kept.
+ */
 function RichBody({ text }: { text: string }) {
   const blocks = text
     .split(/\n\s*\n/)
@@ -23,6 +70,13 @@ function RichBody({ text }: { text: string }) {
     <>
       {blocks.map((block, i) => {
         const lines = block.split("\n").map((l) => l.trim());
+        if (lines.length === 1 && lines[0]!.startsWith("### ")) {
+          return (
+            <h3 key={i} className="mt-8 text-lg leading-snug font-semibold text-olive-deep first:mt-0 sm:text-xl">
+              <Inline text={lines[0]!.slice(4)} />
+            </h3>
+          );
+        }
         if (lines.every((l) => l.startsWith("- "))) {
           return (
             <ul key={i} className="mt-4 space-y-2.5 ps-1">
@@ -30,7 +84,7 @@ function RichBody({ text }: { text: string }) {
                 <li key={j} className="flex gap-3">
                   <span aria-hidden className="mt-[0.7em] size-1.5 shrink-0 rounded-full bg-champagne-deep" />
                   <span>
-                    <T>{line.slice(2)}</T>
+                    <Inline text={line.slice(2)} />
                   </span>
                 </li>
               ))}
@@ -39,7 +93,12 @@ function RichBody({ text }: { text: string }) {
         }
         return (
           <p key={i} className="mt-4 first:mt-0">
-            <T>{lines.join(" ")}</T>
+            {lines.map((line, j) => (
+              <Fragment key={j}>
+                {j > 0 && <br />}
+                <Inline text={line} />
+              </Fragment>
+            ))}
           </p>
         );
       })}

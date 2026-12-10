@@ -247,7 +247,7 @@ export type CmsClientStoriesPage = CmsBasicPageHero & {
 export type CmsLegalPage = CmsBasicPageHero & {
   lastUpdated: string;
   intro: string;
-  /** Body text: blank line between paragraphs, "- " at the start of a line for a bullet. */
+  /** Body text: blank line between blocks, "- " bullet, "### " subheading, **bold**; URLs/emails auto-link. */
   sections: { heading: string; body: string }[];
   ctaTitle: string;
   ctaImage: string;
