@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { publishCmsSection } from "@/lib/cms/actions";
+import { RichHtmlEditor } from "./RichHtmlEditor";
 
 type Props = {
   sectionPath: string;
@@ -43,6 +44,10 @@ function Field({
         />
       </label>
     );
+  }
+  if (typeof value === "string" && label === "html") {
+    // Blog post bodies get the visual editor with an HTML code view.
+    return <RichHtmlEditor label="Body" value={value} onChange={onChange} onUpload={onUpload} />;
   }
   if (typeof value === "string") {
     const multiline = value.length > 80 || value.includes("\n") || /html|intro|text|description|quote|message|blurb|answer|^a$/i.test(label);

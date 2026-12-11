@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { BlogArticleView } from "./BlogArticleView";
 import { postPath, type Post } from "@/content/posts";
 import { getCms } from "@/lib/cms/get";
+import { sanitizePostHtml } from "@/lib/sanitize-post-html";
 
 export async function blogMetadata(slug: string): Promise<Metadata> {
   const cms = await getCms();
@@ -28,7 +29,8 @@ export async function BlogArticle({ slug }: { slug: string }) {
   if (!post) notFound();
 
   const related = cms.posts.filter((p) => p.slug !== slug) as Post[];
-  const articlePost = post as Post;
+  // The body is CMS-authored HTML: clean it against an allowlist before it reaches the page.
+  const articlePost = { ...post, html: sanitizePostHtml(post.html) } as Post;
   const site = cms.site;
 
   const articleJsonLd = {
