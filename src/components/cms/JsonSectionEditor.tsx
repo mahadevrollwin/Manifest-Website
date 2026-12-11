@@ -150,7 +150,8 @@ function Field({
     );
   }
   if (value && typeof value === "object") {
-    const entries = Object.entries(value as Record<string, unknown>);
+    // `updatedAt` on a post is stamped automatically on publish, so it is not an editable field.
+    const entries = Object.entries(value as Record<string, unknown>).filter(([k]) => k !== "updatedAt");
     return (
       <fieldset className="space-y-4 border border-olive-deep/15 p-4">
         <legend className="px-2 text-sm font-semibold text-olive-deep">{label}</legend>

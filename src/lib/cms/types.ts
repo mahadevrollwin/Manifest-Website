@@ -43,6 +43,8 @@ export type CmsPost = {
   readingMinutes: number;
   html: string;
   legacyPath?: boolean;
+  /** Set automatically when the post is added or changed in a publish; drives the blog listing order. */
+  updatedAt?: string;
 };
 
 export type CmsFaqGroup = {

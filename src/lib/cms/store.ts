@@ -1,7 +1,7 @@
 import { put, list, del } from "@vercel/blob";
 import { promises as fs } from "fs";
 import path from "path";
-import type { CmsDocument } from "./types";
+import type { CmsDocument, CmsPost } from "./types";
 import { buildDefaultCmsDocument } from "./defaults";
 import { resolveGithubToken } from "./github-credential";
 
@@ -242,12 +242,42 @@ export async function loadCmsDocument(): Promise<CmsDocument> {
   return buildDefaultCmsDocument();
 }
 
+function postFingerprint(post: CmsPost) {
+  const { updatedAt: _ignored, ...rest } = post;
+  void _ignored;
+  return JSON.stringify(rest);
+}
+
+/**
+ * Gives every post that is new or changed in this publish an `updatedAt` of now, and keeps the
+ * previous stamp on untouched posts, so the blog listing can show the latest activity first.
+ */
+function stampPostUpdates(previous: CmsPost[], next: CmsPost[] | undefined, now: string): CmsPost[] {
+  if (!Array.isArray(next)) return next as unknown as CmsPost[];
+  const before = new Map(previous.map((p) => [p.slug, p]));
+  return next.map((post) => {
+    const old = before.get(post.slug);
+    if (old && postFingerprint(old) === postFingerprint(post)) {
+      return old.updatedAt ? { ...post, updatedAt: old.updatedAt } : stripUpdatedAt(post);
+    }
+    return { ...post, updatedAt: now };
+  });
+}
+
+function stripUpdatedAt(post: CmsPost): CmsPost {
+  const { updatedAt: _ignored, ...rest } = post;
+  void _ignored;
+  return rest;
+}
+
 /**
  * Persists the document.
  * On Vercel, prefer Blob / Redis / GitHub — local disk is ephemeral.
  */
 export async function saveCmsDocument(doc: CmsDocument): Promise<CmsDocument> {
-  const next: CmsDocument = { ...doc, version: 1, updatedAt: new Date().toISOString() };
+  const now = new Date().toISOString();
+  const previous = await loadCmsDocument();
+  const next: CmsDocument = { ...doc, posts: stampPostUpdates(previous.posts, doc.posts, now), version: 1, updatedAt: now };
   const mode = cmsStorageMode();
 
   if (mode === "blob") {

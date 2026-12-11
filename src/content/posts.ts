@@ -10,6 +10,8 @@ export type Post = {
   html: string;
   /** Posts imported from the original site keep their root-level URL (/slug/). New posts live under /blog/[slug]/. */
   legacyPath?: boolean;
+  /** Set by the CMS when the post is added or edited. */
+  updatedAt?: string;
 };
 
 export const posts: Post[] = [
@@ -93,6 +95,17 @@ export function getPost(slug: string) {
   const post = findPost(slug);
   if (!post) throw new Error(`Unknown post: ${slug}`);
   return post;
+}
+
+/** Time of a post's latest publish or edit (falls back to its publish date) for "latest first" ordering. */
+export function postActivityTime(post: { date: string; updatedAt?: string }) {
+  const t = Date.parse(post.updatedAt || post.date);
+  return Number.isNaN(t) ? 0 : t;
+}
+
+/** Newest or most recently edited posts first. */
+export function sortPostsByActivity<T extends { date: string; updatedAt?: string }>(list: T[]): T[] {
+  return [...list].sort((a, b) => postActivityTime(b) - postActivityTime(a));
 }
 
 /** Public URL path of a post (with trailing slash). */

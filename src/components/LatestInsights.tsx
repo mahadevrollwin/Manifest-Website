@@ -4,15 +4,14 @@ import { Reveal } from "./Reveal";
 import { SectionHeading } from "./SectionHeading";
 import { LatestInsightsGrid } from "./LatestInsightsGrid";
 import { T } from "./T";
-import { postPath } from "@/content/posts";
+import { postPath, sortPostsByActivity } from "@/content/posts";
 import { getCms } from "@/lib/cms/get";
 
 const BLOG_HREF = "/dubai-business-setup-blog/";
 
 export async function LatestInsights() {
   const cms = await getCms();
-  const cards = [...cms.posts]
-    .sort((a, b) => b.date.localeCompare(a.date))
+  const cards = sortPostsByActivity(cms.posts)
     .slice(0, 3)
     .map((post) => ({
       slug: post.slug,

@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { PageHero } from "@/components/PageHero";
 import { CtaBand } from "@/components/CtaBand";
 import { BlogList } from "@/components/BlogList";
-import { postPath } from "@/content/posts";
+import { postPath, sortPostsByActivity } from "@/content/posts";
 import { getCms } from "@/lib/cms/get";
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -18,7 +18,8 @@ export default async function BlogPage() {
   const cms = await getCms();
   const page = cms.pages.blogIndex;
 
-  const cards = cms.posts.map((post) => ({
+  // Most recently published or edited post first; it also takes the Featured slot.
+  const cards = sortPostsByActivity(cms.posts).map((post) => ({
     slug: post.slug,
     href: postPath(post),
     title: post.title,
