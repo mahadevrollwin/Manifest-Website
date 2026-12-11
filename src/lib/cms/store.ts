@@ -4,6 +4,7 @@ import path from "path";
 import type { CmsDocument, CmsPost } from "./types";
 import { buildDefaultCmsDocument } from "./defaults";
 import { resolveGithubToken } from "./github-credential";
+import { slugify } from "@/content/posts";
 
 const BLOB_PATHNAME = "cms/content.json";
 const GITHUB_REPO = process.env.CMS_GITHUB_REPO?.trim() || "mahadevrollwin/Manifest-Website";
@@ -218,6 +219,7 @@ function withMissingDefaults(stored: CmsDocument): CmsDocument {
   const defaults = buildDefaultCmsDocument();
   return {
     ...stored,
+    posts: normalizePosts(stored.posts),
     site: { ...defaults.site, ...stored.site },
     pages: { ...defaults.pages, ...stored.pages },
   };
@@ -242,6 +244,35 @@ export async function loadCmsDocument(): Promise<CmsDocument> {
   return buildDefaultCmsDocument();
 }
 
+/**
+ * Makes CMS posts safe to route and render: a URL-safe slug (from the title when left empty),
+ * unique slugs, and no half-filled entries without a title. Idempotent, so it runs on every read and save.
+ */
+function normalizePosts(posts: CmsPost[] | undefined): CmsPost[] {
+  if (!Array.isArray(posts)) return [];
+  const seen = new Set<string>();
+  const out: CmsPost[] = [];
+  for (const post of posts) {
+    if (!post || typeof post !== "object") continue;
+    let slug = slugify(String(post.slug || "")) || slugify(String(post.title || ""));
+    if (!slug) continue; // an empty "Add item" row: nothing to show yet
+    let n = 2;
+    const base = slug;
+    while (seen.has(slug)) slug = `${base}-${n++}`;
+    seen.add(slug);
+    out.push({
+      ...post,
+      slug,
+      title: String(post.title || ""),
+      date: String(post.date || post.updatedAt?.slice(0, 10) || ""),
+      image: String(post.image || ""),
+      html: String(post.html || ""),
+      readingMinutes: Number(post.readingMinutes) || 1,
+    });
+  }
+  return out;
+}
+
 function postFingerprint(post: CmsPost) {
   const { updatedAt: _ignored, ...rest } = post;
   void _ignored;
@@ -260,7 +291,8 @@ function stampPostUpdates(previous: CmsPost[], next: CmsPost[] | undefined, now:
     if (old && postFingerprint(old) === postFingerprint(post)) {
       return old.updatedAt ? { ...post, updatedAt: old.updatedAt } : stripUpdatedAt(post);
     }
-    return { ...post, updatedAt: now };
+    // A post published without a date gets today's date.
+    return { ...post, date: post.date || now.slice(0, 10), updatedAt: now };
   });
 }
 
@@ -277,7 +309,7 @@ function stripUpdatedAt(post: CmsPost): CmsPost {
 export async function saveCmsDocument(doc: CmsDocument): Promise<CmsDocument> {
   const now = new Date().toISOString();
   const previous = await loadCmsDocument();
-  const next: CmsDocument = { ...doc, posts: stampPostUpdates(previous.posts, doc.posts, now), version: 1, updatedAt: now };
+  const next: CmsDocument = { ...doc, posts: stampPostUpdates(previous.posts, normalizePosts(doc.posts), now), version: 1, updatedAt: now };
   const mode = cmsStorageMode();
 
   if (mode === "blob") {

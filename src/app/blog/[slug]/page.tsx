@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { BlogArticle, blogMetadata } from "@/components/BlogArticle";
+import { hasLegacyRoute } from "@/content/posts";
 import { getCms } from "@/lib/cms/get";
 
 type Params = Promise<{ slug: string }>;
@@ -17,12 +18,12 @@ export const instant = false;
 // Posts come from the published CMS document, so a post added in the admin gets a page without a redeploy.
 async function isDynamicPost(slug: string) {
   const { posts } = await getCms();
-  return posts.some((post) => post.slug === slug && !post.legacyPath);
+  return posts.some((post) => post.slug === slug && !hasLegacyRoute(post));
 }
 
 export async function generateStaticParams() {
   const { posts } = await getCms();
-  return posts.filter((post) => post.slug && !post.legacyPath).map((post) => ({ slug: post.slug }));
+  return posts.filter((post) => post.slug && !hasLegacyRoute(post)).map((post) => ({ slug: post.slug }));
 }
 
 export async function generateMetadata({ params }: { params: Params }): Promise<Metadata> {

@@ -1,6 +1,6 @@
 "use client";
 
-import Image from "next/image";
+import Image from "@/components/CmsImage";
 import Link from "next/link";
 import { ArrowUpRight, Clock } from "lucide-react";
 import { Reveal } from "./Reveal";

@@ -108,7 +108,32 @@ export function sortPostsByActivity<T extends { date: string; updatedAt?: string
   return [...list].sort((a, b) => postActivityTime(b) - postActivityTime(a));
 }
 
+/**
+ * Posts imported from the original site that keep their root-level URL. Each has its own page under
+ * src/app/<slug>/, so the CMS "legacyPath" flag only takes effect for these slugs; any other post is
+ * served from /blog/<slug>/ even if the flag is ticked, so a new post can never link to a missing page.
+ */
+const LEGACY_ROUTE_SLUGS = new Set([
+  "how-foreigners-can-start-a-business-in-dubai-a-complete-guide-2026",
+  "business-setup-in-dubai-guide",
+]);
+
+export function hasLegacyRoute(post: { slug: string; legacyPath?: boolean }) {
+  return Boolean(post.legacyPath) && LEGACY_ROUTE_SLUGS.has(post.slug);
+}
+
 /** Public URL path of a post (with trailing slash). */
 export function postPath(post: { slug: string; legacyPath?: boolean }) {
-  return post.legacyPath ? `/${post.slug}/` : `/blog/${post.slug}/`;
+  return hasLegacyRoute(post) ? `/${post.slug}/` : `/blog/${post.slug}/`;
+}
+
+/** URL-safe slug: lowercase words joined by hyphens (keeps Arabic and other letters). */
+export function slugify(value: string) {
+  return value
+    .normalize("NFKC")
+    .trim()
+    .toLowerCase()
+    .replace(/['’"]/g, "")
+    .replace(/[^\p{L}\p{N}]+/gu, "-")
+    .replace(/^-+|-+$/g, "");
 }

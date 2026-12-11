@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import Image from "next/image";
+import Image from "@/components/CmsImage";
 import Link from "next/link";
 import { ArrowUpRight, Clock } from "lucide-react";
 import { useLang } from "./useLang";

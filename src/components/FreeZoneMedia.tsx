@@ -1,4 +1,4 @@
-import Image from "next/image";
+import Image from "@/components/CmsImage";
 import { AuthoritiesStrip } from "./AuthoritiesStrip";
 import { Reveal } from "./Reveal";
 import { T } from "./T";

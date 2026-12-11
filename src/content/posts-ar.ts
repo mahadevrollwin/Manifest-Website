@@ -238,7 +238,14 @@ const ENGLISH_MONTHS = [
 
 /** Formats an ISO `YYYY-MM-DD` date: "July 24, 2026" in English, "24 يوليو 2026" in Arabic (Western digits). */
 export function formatPostDate(iso: string, lang: Lang): string {
-  const [year, month, day] = iso.split("-").map(Number);
+  let [year, month, day] = (iso || "").split("-").map(Number);
+  if (!year || !month || !day) {
+    // Dates typed in another format in the CMS: parse them, or show them as written.
+    const t = Date.parse(iso);
+    if (Number.isNaN(t)) return iso || "";
+    const d = new Date(t);
+    [year, month, day] = [d.getUTCFullYear(), d.getUTCMonth() + 1, d.getUTCDate()];
+  }
   if (lang !== "ar") return `${ENGLISH_MONTHS[month - 1]} ${day}, ${year}`;
   return new Intl.DateTimeFormat(ARABIC_DATE_LOCALE, {
     year: "numeric",

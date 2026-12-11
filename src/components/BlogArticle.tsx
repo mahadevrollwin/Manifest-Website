@@ -39,7 +39,7 @@ export async function BlogArticle({ slug }: { slug: string }) {
     headline: articlePost.title,
     description: articlePost.description,
     datePublished: articlePost.date,
-    image: `${site.url}${articlePost.image}`,
+    image: /^https?:/.test(articlePost.image) ? articlePost.image : `${site.url}${articlePost.image}`,
     mainEntityOfPage: `${site.url}${postPath(articlePost)}`,
     author: { "@type": "Organization", name: site.name },
     publisher: { "@type": "Organization", name: site.name },
