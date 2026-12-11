@@ -1,5 +1,6 @@
 import type { MetadataRoute } from "next";
-import { postPath, posts } from "@/content/posts";
+import { postPath } from "@/content/posts";
+import { getCms } from "@/lib/cms/get";
 import { site } from "@/content/site";
 import { withLocale } from "@/lib/i18n/locale-path";
 
@@ -83,12 +84,14 @@ function bilingual(
   ];
 }
 
-export default function sitemap(): MetadataRoute.Sitemap {
+export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
+  // Blog posts come from the published CMS document, so new posts are listed without a redeploy.
+  const { posts } = await getCms();
   // Indexable public URLs only — /admin and /ai-assistant are noindex and omitted.
   // Each page is listed in English (base path) and Arabic (`/ar/...`).
   return [
     ...primaryRoutes.flatMap((r) => bilingual(r.path, r.priority, SITE_LASTMOD, r.changeFrequency ?? "monthly")),
-    ...posts.flatMap((post) => bilingual(postPath(post), 0.8, toLastmod(post.date), "yearly")),
+    ...posts.filter((post) => post.slug).flatMap((post) => bilingual(postPath(post), 0.8, toLastmod(post.date), "yearly")),
     ...secondaryRoutes.flatMap((r) => bilingual(r.path, r.priority, SITE_LASTMOD, r.changeFrequency ?? "monthly")),
     ...utilityRoutes.flatMap((r) => bilingual(r.path, r.priority, LEGAL_LASTMOD, r.changeFrequency ?? "yearly")),
   ];
