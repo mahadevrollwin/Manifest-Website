@@ -9,6 +9,8 @@ const nextConfig: NextConfig = {
     remotePatterns: [
       { protocol: "https", hostname: "**.public.blob.vercel-storage.com" },
       { protocol: "https", hostname: "**.blob.vercel-storage.com" },
+      // CMS uploads stored on the cms-data branch when Blob storage is not configured.
+      { protocol: "https", hostname: "raw.githubusercontent.com", pathname: "/mahadevrollwin/**" },
     ],
   },
   turbopack: {

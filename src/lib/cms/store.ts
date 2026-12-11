@@ -283,6 +283,9 @@ export async function uploadCmsAsset(file: File): Promise<{ url: string; name: s
     });
     return { url: blob.url, name: file.name };
   }
+  if (cmsStorageMode() === "github" && githubToken()) {
+    return uploadGithubAsset(file, name);
+  }
   if (process.env.VERCEL) {
     throw new Error("Image uploads on Vercel require BLOB_READ_WRITE_TOKEN (Storage → Blob).");
   }
@@ -292,4 +295,28 @@ export async function uploadCmsAsset(file: File): Promise<{ url: string; name: s
   const buf = Buffer.from(await file.arrayBuffer());
   await fs.writeFile(path.join(dir, filename), buf);
   return { url: `/uploads/${filename}`, name: file.name };
+}
+
+/**
+ * Without Blob storage, uploads are committed to the cms-data branch (next to the content JSON)
+ * and served from raw.githubusercontent.com. The repository is public, so the URL works anywhere.
+ */
+async function uploadGithubAsset(file: File, name: string): Promise<{ url: string; name: string }> {
+  const filePath = `uploads/${Date.now()}-${name}`;
+  const putRes = await fetch(`https://api.github.com/repos/${GITHUB_REPO}/contents/${filePath}`, {
+    method: "PUT",
+    headers: await githubHeaders({ "Content-Type": "application/json" }),
+    body: JSON.stringify({
+      message: `CMS upload ${name}`,
+      content: Buffer.from(await file.arrayBuffer()).toString("base64"),
+      branch: GITHUB_BRANCH,
+    }),
+  });
+  if (!putRes.ok) {
+    throw new Error(`Image upload to GitHub failed: ${putRes.status} ${await putRes.text()}`);
+  }
+  return {
+    url: `https://raw.githubusercontent.com/${GITHUB_REPO}/${GITHUB_BRANCH}/${filePath}`,
+    name: file.name,
+  };
 }

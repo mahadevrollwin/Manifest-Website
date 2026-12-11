@@ -214,6 +214,50 @@ export function RichHtmlEditor({
     }
   }
 
+  /** Upload image files that were pasted or dropped into the body and insert them at the caret. */
+  async function insertImageFiles(files: File[]) {
+    setBusy(true);
+    setMessage("");
+    try {
+      for (const file of files) {
+        const url = await onUpload(file);
+        restoreSelection();
+        exec("insertHTML", `<img src="${escapeAttr(url)}" alt="" loading="lazy" />`);
+      }
+      setMessage("Image added. Add a short description (alt text) in Code view if it matters for SEO.");
+    } catch (e) {
+      setMessage(e instanceof Error ? e.message : "Upload failed");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  /** Pasted HTML (e.g. from Word or a web page) can carry images as data: URLs; upload them instead. */
+  async function uploadEmbeddedImages() {
+    const el = editorRef.current;
+    if (!el) return;
+    const embedded = [...el.querySelectorAll<HTMLImageElement>('img[src^="data:"]')];
+    if (embedded.length === 0) return;
+    setBusy(true);
+    setMessage("Uploading pasted images…");
+    try {
+      for (const [i, img] of embedded.entries()) {
+        const blob = await (await fetch(img.src)).blob();
+        const ext = (blob.type.split("/")[1] || "png").replace(/[^a-z0-9]/gi, "");
+        const url = await onUpload(new File([blob], `pasted-image-${i + 1}.${ext}`, { type: blob.type }));
+        img.src = url;
+        img.setAttribute("loading", "lazy");
+      }
+      setMessage("");
+    } catch (e) {
+      embedded.forEach((img) => img.src.startsWith("data:") && img.remove());
+      setMessage(`Pasted image removed: ${e instanceof Error ? e.message : "upload failed"}. Use Insert image instead.`);
+    } finally {
+      setBusy(false);
+      emit();
+    }
+  }
+
   function insertImage() {
     const url = imageUrl.trim();
     if (!url) {
@@ -436,6 +480,24 @@ export function RichHtmlEditor({
             aria-multiline="true"
             aria-label={label}
             onInput={emit}
+            onPaste={(e) => {
+              const files = [...e.clipboardData.files].filter((f) => f.type.startsWith("image/"));
+              if (files.length > 0) {
+                e.preventDefault();
+                saveSelection();
+                insertImageFiles(files);
+              } else {
+                setTimeout(uploadEmbeddedImages, 0);
+              }
+            }}
+            onDrop={(e) => {
+              const files = [...e.dataTransfer.files].filter((f) => f.type.startsWith("image/"));
+              if (files.length === 0) return;
+              e.preventDefault();
+              const range = document.caretRangeFromPoint?.(e.clientX, e.clientY);
+              if (range) savedRange.current = range;
+              insertImageFiles(files);
+            }}
             onBlur={saveSelection}
             className="prose-luxe max-h-[70vh] min-h-64 overflow-y-auto px-5 py-4 outline-none focus:bg-ivory/30"
           />

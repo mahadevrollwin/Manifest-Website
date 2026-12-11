@@ -210,18 +210,38 @@ export function JsonSectionEditor({ sectionPath, sectionLabel }: Props) {
   const title = useMemo(() => sectionLabel, [sectionLabel]);
 
   async function upload(file: File) {
+    if (file.size > 4_000_000) {
+      const message = `"${file.name}" is too large (max 4 MB). Resize or compress it first.`;
+      setError(message);
+      throw new Error(message);
+    }
     const body = new FormData();
     body.set("file", file);
     const res = await fetch("/api/cms/upload/", { method: "POST", body });
-    const data = await res.json();
-    if (!res.ok) throw new Error(data.error || "Upload failed");
-    return data.url as string;
+    const data = (await res.json().catch(() => ({}))) as { url?: string; error?: string };
+    if (!res.ok || !data.url) {
+      const message = data.error || `Upload failed (${res.status})`;
+      setError(message);
+      throw new Error(message);
+    }
+    return data.url;
   }
 
   async function publish() {
     setStatus("saving");
     setError("");
     try {
+      // Images pasted straight into a post body are embedded as huge data: URLs, which makes the
+      // publish request too large to save. Ask for an upload instead of failing silently.
+      const json = JSON.stringify(value);
+      if (/src=\\?"data:image\//.test(json)) {
+        throw new Error(
+          "A post contains an embedded (pasted) image. Remove it and add it with the Insert image button instead, then publish again.",
+        );
+      }
+      if (json.length > 900_000) {
+        throw new Error("This section is too large to publish (over 900 KB). Remove embedded images or very long HTML.");
+      }
       const data = await publishCmsSection(sectionPath, value);
       if (!data.ok) throw new Error(data.error || "Save failed");
       setUpdatedAt(data.updatedAt || "");
