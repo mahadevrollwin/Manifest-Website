@@ -75,7 +75,14 @@ const SANITIZE_OPTIONS: sanitizeHtml.IOptions = {
   nonTextTags: ["script", "style", "textarea", "option", "noscript"],
 };
 
-/** Cleans CMS-authored blog HTML against an allowlist before it is rendered on the public site. */
-export function sanitizePostHtml(html: string): string {
+/**
+ * Cleans CMS-authored blog HTML against an allowlist before it is rendered on the public site.
+ *
+ * Cached by its input: parsing inline `style` attributes (common in text pasted from Word) runs
+ * postcss, which calls Math.random(). Next.js refuses random values while prerendering unless they
+ * come from a cached function, so without this the article page errors at build and on request.
+ */
+export async function sanitizePostHtml(html: string): Promise<string> {
+  "use cache";
   return sanitizeHtml(html || "", SANITIZE_OPTIONS);
 }

@@ -30,7 +30,7 @@ export async function BlogArticle({ slug }: { slug: string }) {
 
   const related = cms.posts.filter((p) => p.slug !== slug) as Post[];
   // The body is CMS-authored HTML: clean it against an allowlist before it reaches the page.
-  const articlePost = { ...post, html: sanitizePostHtml(post.html) } as Post;
+  const articlePost = { ...post, html: await sanitizePostHtml(post.html) } as Post;
   const site = cms.site;
 
   const articleJsonLd = {
