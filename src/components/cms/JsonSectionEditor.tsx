@@ -2,7 +2,32 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { publishCmsSection } from "@/lib/cms/actions";
+import { uploadEmbeddedImages } from "@/lib/cms/embedded-images";
 import { RichHtmlEditor } from "./RichHtmlEditor";
+
+/** Vercel rejects request bodies over 4.5 MB; next.config allows Server Action bodies up to 4400 KB. */
+const MAX_PUBLISH_BYTES = 4_300_000;
+
+/** Unpublished edits are kept in this browser so a reload, a crash or a failed publish loses nothing. */
+type Draft = { value: unknown; savedAt: string };
+const draftKey = (sectionPath: string) => `manifest-cms-draft:${sectionPath}`;
+
+function readDraft(sectionPath: string): Draft | null {
+  try {
+    const raw = window.localStorage.getItem(draftKey(sectionPath));
+    return raw ? (JSON.parse(raw) as Draft) : null;
+  } catch {
+    return null;
+  }
+}
+
+function clearDraft(sectionPath: string) {
+  try {
+    window.localStorage.removeItem(draftKey(sectionPath));
+  } catch {
+    // storage unavailable: nothing to clear
+  }
+}
 
 type Props = {
   sectionPath: string;
@@ -180,6 +205,28 @@ export function JsonSectionEditor({ sectionPath, sectionLabel }: Props) {
   const [storage, setStorage] = useState("");
   const [status, setStatus] = useState<"idle" | "loading" | "saving" | "saved" | "error">("loading");
   const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+  const [published, setPublished] = useState<string | null>(null);
+  const [pendingDraft, setPendingDraft] = useState<Draft | null>(null);
+
+  // Keep unpublished edits in this browser (debounced) until they are published.
+  useEffect(() => {
+    // While an older draft waits for Restore/Discard, leave it untouched.
+    if (value === null || published === null || pendingDraft) return;
+    const timer = setTimeout(() => {
+      const json = JSON.stringify(value);
+      if (json === published) {
+        clearDraft(sectionPath);
+        return;
+      }
+      try {
+        window.localStorage.setItem(draftKey(sectionPath), JSON.stringify({ value, savedAt: new Date().toISOString() }));
+      } catch {
+        // Browser storage full or blocked: the edits stay in the page until published.
+      }
+    }, 800);
+    return () => clearTimeout(timer);
+  }, [value, published, pendingDraft, sectionPath]);
 
   useEffect(() => {
     let cancelled = false;
@@ -191,6 +238,10 @@ export function JsonSectionEditor({ sectionPath, sectionLabel }: Props) {
         const data = await res.json();
         if (!res.ok) throw new Error(data.error || "Failed to load");
         if (!cancelled) {
+          const draft = readDraft(sectionPath);
+          const publishedJson = JSON.stringify(data.value);
+          setPendingDraft(draft && JSON.stringify(draft.value) !== publishedJson ? draft : null);
+          setPublished(publishedJson);
           setValue(data.value);
           setUpdatedAt(data.updatedAt || "");
           setStorage(data.storage || "");
@@ -231,25 +282,32 @@ export function JsonSectionEditor({ sectionPath, sectionLabel }: Props) {
   async function publish() {
     setStatus("saving");
     setError("");
+    setNotice("");
     try {
-      // Images pasted straight into a post body are embedded as huge data: URLs, which makes the
-      // publish request too large to save. Ask for an upload instead of failing silently.
-      const json = JSON.stringify(value);
-      if (/src=\\?"data:image\//.test(json)) {
+      // Images pasted straight into a post body can be embedded as huge data: URLs. Upload them as
+      // normal image files and use their URLs instead, so the post publishes with every image kept.
+      const { value: toPublish, count } = await uploadEmbeddedImages(value, upload, (done, total) =>
+        setNotice(`Uploading embedded images (${done} of ${total})…`),
+      );
+      if (count > 0) setValue(toPublish);
+      const bytes = new Blob([JSON.stringify(toPublish)]).size;
+      if (bytes > MAX_PUBLISH_BYTES) {
         throw new Error(
-          "A post contains an embedded (pasted) image. Remove it and add it with the Insert image button instead, then publish again.",
+          `This section is ${(bytes / 1_000_000).toFixed(1)} MB, over the ${(MAX_PUBLISH_BYTES / 1_000_000).toFixed(1)} MB publish limit. Your edits are kept in this browser; contact your developer to split the content.`,
         );
       }
-      if (json.length > 900_000) {
-        throw new Error("This section is too large to publish (over 900 KB). Remove embedded images or very long HTML.");
-      }
-      const data = await publishCmsSection(sectionPath, value);
+      const data = await publishCmsSection(sectionPath, toPublish);
       if (!data.ok) throw new Error(data.error || "Save failed");
+      setPublished(JSON.stringify(toPublish));
+      clearDraft(sectionPath);
+      setPendingDraft(null);
+      setNotice(count > 0 ? `${count} embedded image${count === 1 ? " was" : "s were"} uploaded and linked.` : "");
       setUpdatedAt(data.updatedAt || "");
       setStorage(data.storage || storage);
       setStatus("saved");
       setTimeout(() => setStatus("idle"), 2500);
     } catch (e) {
+      setNotice("");
       setError(e instanceof Error ? e.message : "Save failed");
       setStatus("error");
     }
@@ -290,6 +348,34 @@ export function JsonSectionEditor({ sectionPath, sectionLabel }: Props) {
           {status === "saving" ? "Publishing…" : status === "saved" ? "Published" : "Publish changes"}
         </button>
       </div>
+      {pendingDraft && (
+        <div className="flex flex-wrap items-center gap-3 border-s-2 border-champagne bg-white px-3 py-2 text-sm text-olive-deep">
+          <span>
+            You have unpublished changes saved in this browser (<bdi>{new Date(pendingDraft.savedAt).toLocaleString()}</bdi>).
+          </span>
+          <button
+            type="button"
+            className="font-semibold underline"
+            onClick={() => {
+              setValue(pendingDraft.value);
+              setPendingDraft(null);
+            }}
+          >
+            Restore them
+          </button>
+          <button
+            type="button"
+            className="text-ink-soft underline"
+            onClick={() => {
+              clearDraft(sectionPath);
+              setPendingDraft(null);
+            }}
+          >
+            Discard
+          </button>
+        </div>
+      )}
+      {notice && <p className="text-sm text-ink-soft">{notice}</p>}
       {error && (
         <p role="alert" className="border-s-2 border-champagne ps-3 text-sm text-olive-deep">
           {error}

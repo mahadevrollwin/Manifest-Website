@@ -83,6 +83,13 @@ const SANITIZE_OPTIONS: sanitizeHtml.IOptions = {
  * come from a cached function, so without this the article page errors at build and on request.
  */
 export async function sanitizePostHtml(html: string): Promise<string> {
+  // The cache key is built from the arguments, and React refuses a string over ~1M characters as a
+  // direct argument ("Maximum array nesting exceeded"), which broke very long posts. Wrapped in an
+  // object, the same string is accepted.
+  return sanitizeCached({ html: html || "" });
+}
+
+async function sanitizeCached(input: { html: string }): Promise<string> {
   "use cache";
-  return sanitizeHtml(html || "", SANITIZE_OPTIONS);
+  return sanitizeHtml(input.html, SANITIZE_OPTIONS);
 }

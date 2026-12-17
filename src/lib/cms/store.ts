@@ -160,19 +160,16 @@ async function readGithub(): Promise<CmsDocument | null> {
     return (await rawRes.json()) as CmsDocument;
   }
 
-  // Fallback: Contents API (works with or without token; higher rate limit with token).
+  // Fallback: Contents API, asking for the raw file (the JSON form leaves `content` empty over 1 MB).
   const apiRes = await fetch(
-    `https://api.github.com/repos/${GITHUB_REPO}/contents/${GITHUB_PATH}?ref=${encodeURIComponent(GITHUB_BRANCH)}`,
-    { headers: await githubHeaders(), cache: "no-store" },
+    `https://api.github.com/repos/${GITHUB_REPO}/contents/${GITHUB_PATH}?ref=${encodeURIComponent(sha)}`,
+    { headers: await githubHeaders({ Accept: "application/vnd.github.raw+json" }), cache: "no-store" },
   );
   if (!apiRes.ok) {
     console.error("[cms] GitHub contents read failed", apiRes.status, await apiRes.text());
     return null;
   }
-  const payload = (await apiRes.json()) as { content?: string; encoding?: string };
-  if (!payload.content) return null;
-  const json = Buffer.from(payload.content.replace(/\n/g, ""), "base64").toString("utf8");
-  return JSON.parse(json) as CmsDocument;
+  return (await apiRes.json()) as CmsDocument;
 }
 
 async function writeGithub(doc: CmsDocument) {
