@@ -1,9 +1,17 @@
 "use server";
 
+import { gunzipSync } from "zlib";
 import { updateTag, revalidatePath } from "next/cache";
 import { isCmsAuthenticated } from "./auth";
 import { setAtPath } from "./get";
-import { cmsStorageCanWrite, cmsStorageMode, loadCmsDocument, saveCmsDocument } from "./store";
+import {
+  cmsStorageCanWrite,
+  cmsStorageMode,
+  isStageId,
+  loadCmsDocument,
+  readStagedCmsBytes,
+  saveCmsDocument,
+} from "./store";
 import type { CmsDocument } from "./types";
 
 export type PublishResult =
@@ -48,6 +56,36 @@ export async function publishCmsSection(path: string, value: unknown): Promise<P
       storage: cmsStorageMode(),
     };
   }
+}
+
+/** Largest section a staged publish may unpack to, as a guard against runaway uploads. */
+const MAX_SECTION_BYTES = 60_000_000;
+
+/**
+ * Publishes a section that the admin sent as gzip pieces through /api/cms/stage/ (any size).
+ * The pieces are joined in order, unzipped and saved exactly like publishCmsSection.
+ */
+export async function publishCmsSectionStaged(path: string, pieces: string[]): Promise<PublishResult> {
+  if (!(await isCmsAuthenticated())) {
+    return { ok: false, error: "Unauthorized", storage: cmsStorageMode() };
+  }
+  if (!Array.isArray(pieces) || pieces.length === 0 || pieces.length > 40 || !pieces.every(isStageId)) {
+    return { ok: false, error: "Invalid upload pieces", storage: cmsStorageMode() };
+  }
+  let value: unknown;
+  try {
+    const parts = [];
+    for (const id of pieces) parts.push(await readStagedCmsBytes(id));
+    const json = gunzipSync(Buffer.concat(parts), { maxOutputLength: MAX_SECTION_BYTES }).toString("utf8");
+    value = JSON.parse(json);
+  } catch (error) {
+    return {
+      ok: false,
+      error: `Could not read the uploaded content: ${error instanceof Error ? error.message : "unknown error"}`,
+      storage: cmsStorageMode(),
+    };
+  }
+  return publishCmsSection(path, value);
 }
 
 export async function publishCmsDocument(document: CmsDocument): Promise<PublishResult> {

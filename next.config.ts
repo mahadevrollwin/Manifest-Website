@@ -5,13 +5,6 @@ const nextConfig: NextConfig = {
   partialPrefetching: true,
   trailingSlash: true,
   poweredByHeader: false,
-  experimental: {
-    serverActions: {
-      // CMS publishes send a whole section (e.g. every blog post) to a Server Action. The 1 MB default
-      // blocked long posts; Vercel caps request bodies at 4.5 MB, so allow just under that.
-      bodySizeLimit: "4400kb",
-    },
-  },
   images: {
     remotePatterns: [
       { protocol: "https", hostname: "**.public.blob.vercel-storage.com" },

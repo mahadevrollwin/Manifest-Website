@@ -172,6 +172,10 @@ async function readGithub(): Promise<CmsDocument | null> {
   return (await apiRes.json()) as CmsDocument;
 }
 
+/**
+ * Commits the document through the Git Data API (blob → tree → commit → ref). Unlike the Contents
+ * API it handles files of many megabytes, so a long blog post never blocks a publish.
+ */
 async function writeGithub(doc: CmsDocument) {
   const token = githubToken();
   if (!token) {
@@ -179,32 +183,136 @@ async function writeGithub(doc: CmsDocument) {
       "Publishing to GitHub requires CMS_SECRET (to unlock sealed write access) or CMS_GITHUB_TOKEN / BLOB_READ_WRITE_TOKEN in Vercel.",
     );
   }
+  const api = `https://api.github.com/repos/${GITHUB_REPO}/git`;
+  const json = { "Content-Type": "application/json" };
 
-  const metaRes = await fetch(
-    `https://api.github.com/repos/${GITHUB_REPO}/contents/${GITHUB_PATH}?ref=${encodeURIComponent(GITHUB_BRANCH)}`,
-    { headers: await githubHeaders(), cache: "no-store" },
-  );
-  let sha: string | undefined;
-  if (metaRes.ok) {
-    const meta = (await metaRes.json()) as { sha?: string };
-    sha = meta.sha;
+  async function call<T>(url: string, init: RequestInit = {}): Promise<T> {
+    const res = await fetch(url, {
+      ...init,
+      headers: await githubHeaders(init.body ? json : {}),
+      cache: "no-store",
+    });
+    if (!res.ok) throw new Error(`GitHub save failed: ${res.status} ${await res.text()}`);
+    return (await res.json()) as T;
   }
 
-  const body = {
-    message: `CMS publish ${doc.updatedAt}`,
-    content: Buffer.from(JSON.stringify(doc), "utf8").toString("base64"),
-    branch: GITHUB_BRANCH,
-    ...(sha ? { sha } : {}),
-  };
-
-  const putRes = await fetch(`https://api.github.com/repos/${GITHUB_REPO}/contents/${GITHUB_PATH}`, {
-    method: "PUT",
-    headers: await githubHeaders({ "Content-Type": "application/json" }),
-    body: JSON.stringify(body),
+  const blob = await call<{ sha: string }>(`${api}/blobs`, {
+    method: "POST",
+    body: JSON.stringify({ content: Buffer.from(JSON.stringify(doc), "utf8").toString("base64"), encoding: "base64" }),
   });
-  if (!putRes.ok) {
-    throw new Error(`GitHub save failed: ${putRes.status} ${await putRes.text()}`);
+
+  // Retry once if another publish moved the branch between reading and updating it.
+  for (let attempt = 0; ; attempt++) {
+    const ref = await call<{ object: { sha: string } }>(`${api}/ref/heads/${GITHUB_BRANCH}`);
+    const parent = await call<{ tree: { sha: string } }>(`${api}/commits/${ref.object.sha}`);
+    const tree = await call<{ sha: string }>(`${api}/trees`, {
+      method: "POST",
+      body: JSON.stringify({
+        base_tree: parent.tree.sha,
+        tree: [{ path: GITHUB_PATH, mode: "100644", type: "blob", sha: blob.sha }],
+      }),
+    });
+    const commit = await call<{ sha: string }>(`${api}/commits`, {
+      method: "POST",
+      body: JSON.stringify({ message: `CMS publish ${doc.updatedAt}`, tree: tree.sha, parents: [ref.object.sha] }),
+    });
+    try {
+      await call(`${api}/refs/heads/${GITHUB_BRANCH}`, {
+        method: "PATCH",
+        body: JSON.stringify({ sha: commit.sha, force: false }),
+      });
+      return;
+    } catch (error) {
+      if (attempt >= 1) throw error;
+    }
   }
+}
+
+/* ------------------------------------------------------------------------------------------------
+ * Publish staging. Vercel caps a request body at 4.5 MB, so the admin sends a large section as
+ * gzip-compressed pieces: each piece is staged here first, then the publish names the pieces.
+ * GitHub pieces are bare git blobs (no commit, nothing appears on the branch).
+ * ---------------------------------------------------------------------------------------------- */
+
+const STAGE_ID = /^(gh:[0-9a-f]{40}|local:[0-9a-f-]{36}|redis:[0-9a-f-]{36}|blob:https:\/\/[a-z0-9.-]+\.blob\.vercel-storage\.com\/\S+)$/i;
+
+export function isStageId(id: unknown): id is string {
+  return typeof id === "string" && STAGE_ID.test(id);
+}
+
+export async function stageCmsBytes(bytes: Buffer): Promise<string> {
+  const mode = cmsStorageMode();
+  if (mode === "github") {
+    if (!githubToken()) throw new Error("GitHub write access is not configured.");
+    const res = await fetch(`https://api.github.com/repos/${GITHUB_REPO}/git/blobs`, {
+      method: "POST",
+      headers: await githubHeaders({ "Content-Type": "application/json" }),
+      body: JSON.stringify({ content: bytes.toString("base64"), encoding: "base64" }),
+    });
+    if (!res.ok) throw new Error(`Staging failed: ${res.status} ${await res.text()}`);
+    return `gh:${((await res.json()) as { sha: string }).sha}`;
+  }
+  if (mode === "blob") {
+    const blob = await put(`cms/staging/${crypto.randomUUID()}`, bytes, {
+      access: "public",
+      addRandomSuffix: true,
+      token: blobToken(),
+    });
+    return `blob:${blob.url}`;
+  }
+  const id = crypto.randomUUID();
+  if (mode === "redis") {
+    const cfg = redisConfig()!;
+    const res = await fetch(cfg.url, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${cfg.token}`, "Content-Type": "application/json" },
+      body: JSON.stringify(["SET", `manifest:cms:stage:${id}`, bytes.toString("base64"), "EX", "3600"]),
+    });
+    if (!res.ok) throw new Error(`Staging failed: ${res.status}`);
+    return `redis:${id}`;
+  }
+  const dir = path.join(path.dirname(LOCAL_PATH), "staging");
+  await fs.mkdir(dir, { recursive: true });
+  await fs.writeFile(path.join(dir, id), bytes);
+  return `local:${id}`;
+}
+
+export async function readStagedCmsBytes(id: string): Promise<Buffer> {
+  if (!isStageId(id)) throw new Error("Invalid upload piece");
+  const [kind, ...rest] = id.split(":");
+  const ref = rest.join(":");
+  if (kind === "gh") {
+    const res = await fetch(`https://api.github.com/repos/${GITHUB_REPO}/git/blobs/${ref}`, {
+      headers: await githubHeaders({ Accept: "application/vnd.github.raw+json" }),
+      cache: "no-store",
+    });
+    if (!res.ok) throw new Error(`Reading staged piece failed: ${res.status}`);
+    return Buffer.from(await res.arrayBuffer());
+  }
+  if (kind === "blob") {
+    const res = await fetch(ref, { cache: "no-store" });
+    if (!res.ok) throw new Error(`Reading staged piece failed: ${res.status}`);
+    const buf = Buffer.from(await res.arrayBuffer());
+    await del(ref, { token: blobToken() }).catch(() => {});
+    return buf;
+  }
+  if (kind === "redis") {
+    const cfg = redisConfig();
+    if (!cfg) throw new Error("Redis is not configured");
+    const res = await fetch(cfg.url, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${cfg.token}`, "Content-Type": "application/json" },
+      body: JSON.stringify(["GET", `manifest:cms:stage:${ref}`]),
+      cache: "no-store",
+    });
+    const payload = (await res.json()) as { result?: string | null };
+    if (!payload.result) throw new Error("Staged piece expired; publish again.");
+    return Buffer.from(payload.result, "base64");
+  }
+  const file = path.join(path.dirname(LOCAL_PATH), "staging", ref);
+  const buf = await fs.readFile(file);
+  await fs.rm(file, { force: true });
+  return buf;
 }
 
 /**

@@ -7,6 +7,30 @@ import type { CmsDocument } from "@/lib/cms/types";
 
 export const maxDuration = 30;
 
+/**
+ * Vercel refuses non-streamed function responses over 4.5 MB; a long blog section can be bigger.
+ * Streaming the JSON in chunks avoids that limit.
+ */
+function streamJson(payload: unknown) {
+  const text = JSON.stringify(payload);
+  const bytes = new TextEncoder().encode(text);
+  const CHUNK = 256 * 1024;
+  let offset = 0;
+  const body = new ReadableStream<Uint8Array>({
+    pull(controller) {
+      if (offset >= bytes.length) {
+        controller.close();
+        return;
+      }
+      controller.enqueue(bytes.subarray(offset, offset + CHUNK));
+      offset += CHUNK;
+    },
+  });
+  return new Response(body, {
+    headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" },
+  });
+}
+
 export async function GET(request: Request) {
   await connection();
   if (!(await isCmsAuthenticated())) return Response.json({ error: "Unauthorized" }, { status: 401 });
@@ -15,15 +39,9 @@ export async function GET(request: Request) {
   // Always read the persisted store directly in the admin (not the public cache).
   const doc = await loadCmsDocument();
   if (path) {
-    return Response.json(
-      { path, value: getAtPath(doc, path), updatedAt: doc.updatedAt, storage: cmsStorageMode() },
-      { headers: { "Cache-Control": "no-store" } },
-    );
+    return streamJson({ path, value: getAtPath(doc, path), updatedAt: doc.updatedAt, storage: cmsStorageMode() });
   }
-  return Response.json(
-    { document: doc, storage: cmsStorageMode() },
-    { headers: { "Cache-Control": "no-store" } },
-  );
+  return streamJson({ document: doc, storage: cmsStorageMode() });
 }
 
 export async function PUT(request: Request) {

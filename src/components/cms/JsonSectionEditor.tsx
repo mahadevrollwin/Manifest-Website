@@ -1,33 +1,10 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { publishCmsSection } from "@/lib/cms/actions";
+import { publishLargeSection } from "@/lib/cms/client-publish";
+import { clearDraft, readDraft, saveDraft, type Draft } from "@/lib/cms/draft-store";
 import { uploadEmbeddedImages } from "@/lib/cms/embedded-images";
 import { RichHtmlEditor } from "./RichHtmlEditor";
-
-/** Vercel rejects request bodies over 4.5 MB; next.config allows Server Action bodies up to 4400 KB. */
-const MAX_PUBLISH_BYTES = 4_300_000;
-
-/** Unpublished edits are kept in this browser so a reload, a crash or a failed publish loses nothing. */
-type Draft = { value: unknown; savedAt: string };
-const draftKey = (sectionPath: string) => `manifest-cms-draft:${sectionPath}`;
-
-function readDraft(sectionPath: string): Draft | null {
-  try {
-    const raw = window.localStorage.getItem(draftKey(sectionPath));
-    return raw ? (JSON.parse(raw) as Draft) : null;
-  } catch {
-    return null;
-  }
-}
-
-function clearDraft(sectionPath: string) {
-  try {
-    window.localStorage.removeItem(draftKey(sectionPath));
-  } catch {
-    // storage unavailable: nothing to clear
-  }
-}
 
 type Props = {
   sectionPath: string;
@@ -208,22 +185,18 @@ export function JsonSectionEditor({ sectionPath, sectionLabel }: Props) {
   const [notice, setNotice] = useState("");
   const [published, setPublished] = useState<string | null>(null);
   const [pendingDraft, setPendingDraft] = useState<Draft | null>(null);
+  const [draftFailed, setDraftFailed] = useState(false);
 
   // Keep unpublished edits in this browser (debounced) until they are published.
   useEffect(() => {
     // While an older draft waits for Restore/Discard, leave it untouched.
     if (value === null || published === null || pendingDraft) return;
     const timer = setTimeout(() => {
-      const json = JSON.stringify(value);
-      if (json === published) {
-        clearDraft(sectionPath);
+      if (JSON.stringify(value) === published) {
+        void clearDraft(sectionPath);
         return;
       }
-      try {
-        window.localStorage.setItem(draftKey(sectionPath), JSON.stringify({ value, savedAt: new Date().toISOString() }));
-      } catch {
-        // Browser storage full or blocked: the edits stay in the page until published.
-      }
+      void saveDraft(sectionPath, value).then((ok) => setDraftFailed(!ok));
     }, 800);
     return () => clearTimeout(timer);
   }, [value, published, pendingDraft, sectionPath]);
@@ -238,7 +211,7 @@ export function JsonSectionEditor({ sectionPath, sectionLabel }: Props) {
         const data = await res.json();
         if (!res.ok) throw new Error(data.error || "Failed to load");
         if (!cancelled) {
-          const draft = readDraft(sectionPath);
+          const draft = await readDraft(sectionPath);
           const publishedJson = JSON.stringify(data.value);
           setPendingDraft(draft && JSON.stringify(draft.value) !== publishedJson ? draft : null);
           setPublished(publishedJson);
@@ -290,16 +263,11 @@ export function JsonSectionEditor({ sectionPath, sectionLabel }: Props) {
         setNotice(`Uploading embedded images (${done} of ${total})…`),
       );
       if (count > 0) setValue(toPublish);
-      const bytes = new Blob([JSON.stringify(toPublish)]).size;
-      if (bytes > MAX_PUBLISH_BYTES) {
-        throw new Error(
-          `This section is ${(bytes / 1_000_000).toFixed(1)} MB, over the ${(MAX_PUBLISH_BYTES / 1_000_000).toFixed(1)} MB publish limit. Your edits are kept in this browser; contact your developer to split the content.`,
-        );
-      }
-      const data = await publishCmsSection(sectionPath, toPublish);
+      // Sent compressed and in pieces, so a section of any size gets past the request size limit.
+      const data = await publishLargeSection(sectionPath, toPublish, setNotice);
       if (!data.ok) throw new Error(data.error || "Save failed");
       setPublished(JSON.stringify(toPublish));
-      clearDraft(sectionPath);
+      void clearDraft(sectionPath);
       setPendingDraft(null);
       setNotice(count > 0 ? `${count} embedded image${count === 1 ? " was" : "s were"} uploaded and linked.` : "");
       setUpdatedAt(data.updatedAt || "");
@@ -367,13 +335,18 @@ export function JsonSectionEditor({ sectionPath, sectionLabel }: Props) {
             type="button"
             className="text-ink-soft underline"
             onClick={() => {
-              clearDraft(sectionPath);
+              void clearDraft(sectionPath);
               setPendingDraft(null);
             }}
           >
             Discard
           </button>
         </div>
+      )}
+      {draftFailed && (
+        <p className="text-sm text-amber-900">
+          This browser could not keep a backup of your unpublished edits. Keep this tab open until you publish.
+        </p>
       )}
       {notice && <p className="text-sm text-ink-soft">{notice}</p>}
       {error && (
