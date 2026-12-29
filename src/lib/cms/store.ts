@@ -369,6 +369,8 @@ function normalizePosts(posts: CmsPost[] | undefined): CmsPost[] {
       ...post,
       slug,
       title: String(post.title || ""),
+      // Stray spaces would make the blog listing show the same topic filter twice.
+      category: String(post.category || "").replace(/\s+/g, " ").trim(),
       date: String(post.date || post.updatedAt?.slice(0, 10) || ""),
       image: String(post.image || ""),
       html: String(post.html || ""),
