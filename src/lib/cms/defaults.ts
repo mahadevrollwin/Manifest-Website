@@ -208,35 +208,36 @@ export function buildDefaultCmsDocument(): CmsDocument {
         insightsTitle: "Guides for founders setting up in Dubai",
       },
       about: {
-        metaTitle: "Dubai Business Setup Experts Company Formation & Consulting",
+        metaTitle: "About Manifest | Business Setup Consultants in Dubai",
         metaDescription:
-          "Trusted Dubai business setup experts offering end-to-end support for company formation, licensing, visa services, and business growth",
+          "Meet Manifest, trusted business setup consultants in Dubai. Discover our founder's story, transparent pricing and complete UAE company formation support.",
         heroEyebrow: "About Manifest",
-        heroTitle: "We make setting up in Dubai feel straightforward",
-        heroIntro: "Honest advice, clear costs, and one team that stays with you long after your licence is issued.",
+        heroTitle: "We make business setup in Dubai feel straightforward",
+        heroIntro:
+          "Our business setup consultants give you honest advice, clear costs and one team that stays with you long after your trade licence is issued.",
         heroImage: "/images/dubai-skyline-dusk.jpg",
         heroImageAlt: "Dubai skyline at dusk",
         storyEyebrow: "Our story",
-        storyTitle: "Built in Dubai for founders from everywhere",
+        storyTitle: "Company formation in Dubai for founders from everywhere",
         storyP1:
-          "Today our team helps entrepreneurs, freelancers and international companies choose the right structure, get licensed and stay compliant, from our office in Fahidi Heights, Dubai.",
+          "Today our team helps entrepreneurs, freelancers and international companies with mainland, free zone and offshore company formation. We help you choose the right structure, get licensed and stay compliant, from our office in Fahidi Heights, Dubai.",
         storyP2: "We work with the authorities every day, so we know what each process really needs, and we tell you upfront.",
         storyImage: "/images/about.jpg",
         storyImageAlt:
-          "“Every business starts as a dream in someone's mind. Our purpose is to give that dream a real address in Dubai.”",
-        storyVisionTitle: "The Vision Behind Manifest",
+          "Businessman at his desk overlooking city towers, with a quote from Manifest founder Bhavik Shah: “Every business starts as a dream in someone's mind. Our purpose is to give that dream a real address in Dubai.”",
+        storyVisionTitle: "The Vision Behind Manifest Business Services",
         storyVisionLead: "Every great business begins with a dream. Ours began with a belief.",
         storyFounderLead:
           "Behind Manifest Business Services is Bhavik, an entrepreneur driven by a simple yet powerful belief: every vision deserves the opportunity to become reality.",
         storyFounderText:
-          "With over 6 years of experience in the business setup and company formation industry, Bhavik has developed a deep understanding of the challenges, aspirations and opportunities that come with starting a business. His approach has always been guided by three core values — professionalism, transparency and putting clients first.",
+          "With over 6 years of experience in the business setup and company formation industry, Bhavik has developed a deep understanding of the challenges, aspirations and opportunities that come with starting a business. His approach has always been guided by three core values: professionalism, transparency and putting clients first.",
         storyOriginTitle: "But Manifest was born from something more personal.",
         storyOriginP1:
-          "It began with his own dream of building something meaningful — a business of his own. What started as a vision gradually transformed into a purpose, and in 2025, that purpose became Manifest Business Services.",
+          "It began with his own dream of building something meaningful: a business of his own. What started as a vision gradually transformed into a purpose, and in 2025, that purpose became Manifest Business Services.",
         storyOriginP2:
           "The name Manifest represents more than just a brand. It reflects the belief that dreams can become reality when vision is supported by dedication, perseverance and purposeful action.",
         storyOriginP3:
-          "Today, Bhavik leads Manifest with a clear mission: to simplify the journey of entrepreneurship, empower aspiring business owners and turn the often-complex process of business setup into a seamless experience.",
+          "Today, Bhavik leads Manifest with a clear mission: to simplify the journey of entrepreneurship, empower aspiring business owners and turn the often complex process of business setup in Dubai into a seamless experience.",
         storyOriginImage: "/images/dubai-skyline-day.jpg",
         storyOriginImageAlt: "Sunrise over the Dubai skyline and Sheikh Zayed Road",
         storyClosingLead: "Because at Manifest, we believe that we're not just helping people start businesses.",
@@ -248,7 +249,7 @@ export function buildDefaultCmsDocument(): CmsDocument {
           { v: "92%", k: "Customer retention rate" },
           { v: "100%", k: "Client happiness" },
         ],
-        valuesTitle: "What you can expect from us",
+        valuesTitle: "What to expect from our business setup consultants",
         values: [
           {
             n: "01",
@@ -281,7 +282,7 @@ export function buildDefaultCmsDocument(): CmsDocument {
             d: "Your documents and business details are handled with care and shared only where required.",
           },
         ],
-        teamTitle: "The people you'll work with",
+        teamTitle: "Meet your Dubai business setup team",
         teamIntro: "Experienced advisers for formation, visas, PRO and accounts.",
         team: [
           { role: "Founder & Managing Director" },

@@ -9,7 +9,7 @@ import { withLocale } from "@/lib/i18n/locale-path";
  * Bump this when homepage/services/about copy or structure changes meaningfully.
  * (Do not use `new Date()` — Google expects verifiable content dates.)
  */
-const SITE_LASTMOD = "2026-12-04T13:16:19+00:00";
+const SITE_LASTMOD = "2026-12-29T13:30:00+00:00";
 
 /** Client stories, legal pages and HTML sitemap were added on this date. */
 const LEGAL_LASTMOD = "2026-12-10T00:00:00+00:00";

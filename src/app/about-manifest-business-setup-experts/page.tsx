@@ -8,20 +8,59 @@ import { Reveal } from "@/components/Reveal";
 import { Rich, T } from "@/components/T";
 import { getCms } from "@/lib/cms/get";
 
+const ABOUT_PATH = "/about-manifest-business-setup-experts/";
+
+/** Links to the three setup routes named in the company formation copy. */
+const SETUP_LINKS = [
+  { label: "Dubai mainland company formation", href: "/dubai-mainland/" },
+  { label: "Dubai free zone business setup", href: "/dubai-free-zone-business-setup/" },
+  { label: "Offshore company formation", href: "/dubai-offshore-company-formation/" },
+];
+
 export async function generateMetadata(): Promise<Metadata> {
   const { about } = (await getCms()).pages;
   return {
     title: { absolute: about.metaTitle },
     description: about.metaDescription,
-    alternates: { canonical: "/about-manifest-business-setup-experts/" },
+    alternates: { canonical: ABOUT_PATH },
   };
 }
 
 export default async function AboutPage() {
-  const { about } = (await getCms()).pages;
+  const { pages, site } = await getCms();
+  const { about } = pages;
+  const pageUrl = `${site.url}${ABOUT_PATH}`;
+  const aboutJsonLd = {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "AboutPage",
+        "@id": pageUrl,
+        url: pageUrl,
+        name: about.metaTitle,
+        description: about.metaDescription,
+        inLanguage: "en",
+        mainEntity: {
+          "@type": "Organization",
+          name: site.name,
+          url: site.url,
+          foundingDate: "2025",
+          founder: { "@type": "Person", name: "Bhavik Shah", jobTitle: "Founder" },
+        },
+      },
+      {
+        "@type": "BreadcrumbList",
+        itemListElement: [
+          { "@type": "ListItem", position: 1, name: "Home", item: `${site.url}/` },
+          { "@type": "ListItem", position: 2, name: "About", item: pageUrl },
+        ],
+      },
+    ],
+  };
 
   return (
     <>
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(aboutJsonLd) }} />
       <PageHero
         eyebrow={about.heroEyebrow}
         title={about.heroTitle}
@@ -125,6 +164,15 @@ export default async function AboutPage() {
               <p>
                 <T>{about.storyP2}</T>
               </p>
+              <ul className="flex flex-col gap-3 pt-2 text-base font-semibold text-olive-deep sm:flex-row sm:flex-wrap sm:gap-x-8">
+                {SETUP_LINKS.map((link) => (
+                  <li key={link.href}>
+                    <LocaleLink href={link.href} className="inline-flex items-center gap-2 hover:text-olive">
+                      <T>{link.label}</T> <ArrowRight className="size-4 shrink-0 text-champagne-deep rtl:-scale-x-100" />
+                    </LocaleLink>
+                  </li>
+                ))}
+              </ul>
             </div>
           </Reveal>
         </div>

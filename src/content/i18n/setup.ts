@@ -199,32 +199,33 @@ export const setupAr: Record<string, string> = {
   "Is offshore right for your structure? Let's check.": "هل الأوفشور مناسب لهيكل أعمالك؟ لنتحقق معًا.",
 
   // ---------- About ----------
+  "Dubai free zone business setup": "تأسيس الأعمال في المناطق الحرة بدبي",
   "About Manifest": "عن مانيفست",
-  "We make setting up in Dubai feel straightforward": "نجعل التأسيس في دبي تجربة سهلة وواضحة",
-  "Honest advice, clear costs, and one team that stays with you long after your licence is issued.":
-    "نصيحة صادقة وتكاليف واضحة وفريق واحد يبقى معك طويلًا بعد إصدار رخصتك.",
+  "We make business setup in Dubai feel straightforward": "نجعل تأسيس الأعمال في دبي تجربة سهلة وواضحة",
+  "Our business setup consultants give you honest advice, clear costs and one team that stays with you long after your trade licence is issued.":
+    "يقدم لك مستشارو تأسيس الأعمال لدينا نصيحة صادقة وتكاليف واضحة وفريقًا واحدًا يبقى معك طويلًا بعد إصدار رخصتك التجارية.",
   "Our story": "قصتنا",
-  "The Vision Behind Manifest": "الرؤية وراء مانيفست",
+  "The Vision Behind Manifest Business Services": "الرؤية وراء Manifest Business Services",
   "Every great business begins with a dream. Ours began with a belief.":
     "كل عمل عظيم يبدأ بحلم، أما عملنا فقد بدأ بإيمان.",
   "Behind Manifest Business Services is Bhavik, an entrepreneur driven by a simple yet powerful belief: every vision deserves the opportunity to become reality.":
     "يقف وراء Manifest Business Services رائد الأعمال بهافيك، الذي يحركه إيمان بسيط لكنه عميق: كل رؤية تستحق فرصة لتصبح واقعًا.",
-  "With over 6 years of experience in the business setup and company formation industry, Bhavik has developed a deep understanding of the challenges, aspirations and opportunities that come with starting a business. His approach has always been guided by three core values — professionalism, transparency and putting clients first.":
+  "With over 6 years of experience in the business setup and company formation industry, Bhavik has developed a deep understanding of the challenges, aspirations and opportunities that come with starting a business. His approach has always been guided by three core values: professionalism, transparency and putting clients first.":
     "بخبرة تزيد على 6 سنوات في مجال تأسيس الأعمال والشركات، اكتسب بهافيك فهمًا عميقًا للتحديات والطموحات والفرص التي ترافق بدء أي عمل. ولطالما استند نهجه إلى ثلاث قيم أساسية: الاحترافية والشفافية ووضع العملاء أولًا.",
   "But Manifest was born from something more personal.": "لكن مانيفست وُلدت من دافع أكثر خصوصية.",
-  "It began with his own dream of building something meaningful — a business of his own. What started as a vision gradually transformed into a purpose, and in 2025, that purpose became Manifest Business Services.":
+  "It began with his own dream of building something meaningful: a business of his own. What started as a vision gradually transformed into a purpose, and in 2025, that purpose became Manifest Business Services.":
     "بدأت بحلمه في بناء شيء ذي معنى: عمل خاص به. وما بدأ كرؤية تحوّل تدريجيًا إلى غاية، وفي عام 2025 أصبحت تلك الغاية Manifest Business Services.",
   "The name Manifest represents more than just a brand. It reflects the belief that dreams can become reality when vision is supported by dedication, perseverance and purposeful action.":
     "اسم مانيفست أكثر من مجرد علامة تجارية؛ فهو يعكس الإيمان بأن الأحلام يمكن أن تصبح واقعًا حين تقترن الرؤية بالتفاني والمثابرة والعمل الهادف.",
-  "Today, Bhavik leads Manifest with a clear mission: to simplify the journey of entrepreneurship, empower aspiring business owners and turn the often-complex process of business setup into a seamless experience.":
-    "واليوم يقود بهافيك مانيفست بمهمة واضحة: تبسيط رحلة ريادة الأعمال، وتمكين أصحاب الأعمال الطموحين، وتحويل عملية التأسيس المعقدة في كثير من الأحيان إلى تجربة سلسة.",
+  "Today, Bhavik leads Manifest with a clear mission: to simplify the journey of entrepreneurship, empower aspiring business owners and turn the often complex process of business setup in Dubai into a seamless experience.":
+    "واليوم يقود بهافيك مانيفست بمهمة واضحة: تبسيط رحلة ريادة الأعمال، وتمكين أصحاب الأعمال الطموحين، وتحويل عملية التأسيس في دبي المعقدة في كثير من الأحيان إلى تجربة سلسة.",
   "Because at Manifest, we believe that we're not just helping people start businesses.":
     "لأننا في مانيفست نؤمن بأننا لا نساعد الناس على بدء أعمالهم فحسب.",
   "We're helping them bring their dreams to life.": "بل نساعدهم على تحقيق أحلامهم.",
   "Manifest your business dreams with us": "حقّق أحلام عملك معنا",
-  "Built in Dubai for founders from everywhere": "وُلدت في دبي لتخدم المؤسسين من كل مكان",
-  "Today our team helps entrepreneurs, freelancers and international companies choose the right structure, get licensed and stay compliant, from our office in Fahidi Heights, Dubai.":
-    "اليوم يساعد فريقنا رواد الأعمال والمستقلين والشركات الدولية على اختيار الهيكل المناسب والحصول على الرخصة والبقاء ملتزمين بالأنظمة، وذلك من مكتبنا في فهيدي هايتس بدبي.",
+  "Company formation in Dubai for founders from everywhere": "تأسيس الشركات في دبي للمؤسسين من كل مكان",
+  "Today our team helps entrepreneurs, freelancers and international companies with mainland, free zone and offshore company formation. We help you choose the right structure, get licensed and stay compliant, from our office in Fahidi Heights, Dubai.":
+    "يساعد فريقنا اليوم رواد الأعمال والمستقلين والشركات الدولية على تأسيس الشركات في البر الرئيسي والمناطق الحرة والأوفشور. ونساعدك على اختيار الهيكل المناسب والحصول على الرخصة والبقاء ملتزمًا بالأنظمة، وذلك من مكتبنا في فهيدي هايتس بدبي.",
   "We work with the authorities every day, so we know what each process really needs, and we tell you upfront.":
     "نتعامل مع الجهات الحكومية كل يوم، لذا نعرف ما تتطلبه كل إجراءات فعليًا، ونخبرك بذلك مسبقًا.",
   "Google rating": "تقييم جوجل",
@@ -232,7 +233,7 @@ export const setupAr: Record<string, string> = {
   "Customer retention rate": "معدل الاحتفاظ بالعملاء",
   "Client happiness": "سعادة العملاء",
   "How we work": "كيف نعمل",
-  "What you can expect from us": "ما الذي تتوقعه منا",
+  "What to expect from our business setup consultants": "ما الذي تتوقعه من مستشاري تأسيس الأعمال لدينا",
   "Advice first, paperwork second": "النصيحة أولًا ثم الأوراق",
   "We recommend the structure that suits your plan, not the one that is easiest to sell.":
     "نوصي بالهيكل الذي يناسب خطتك، لا بالأسهل بيعًا.",
@@ -251,7 +252,7 @@ export const setupAr: Record<string, string> = {
   "Your documents and business details are handled with care and shared only where required.":
     "نتعامل مع مستنداتك وتفاصيل عملك بعناية، ولا نشاركها إلا عند الضرورة.",
   "Our team": "فريقنا",
-  "The people you'll work with": "الأشخاص الذين ستعمل معهم",
+  "Meet your Dubai business setup team": "تعرّف على فريق تأسيس الأعمال في دبي",
   "Founder & Managing Director": "المؤسس والمدير العام",
   "Senior Business Setup Adviser": "كبير مستشاري تأسيس الأعمال",
   "PRO & Visa Specialist": "أخصائي العلاقات الحكومية والتأشيرات",
