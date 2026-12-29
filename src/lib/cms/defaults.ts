@@ -224,6 +224,24 @@ export function buildDefaultCmsDocument(): CmsDocument {
         storyImage: "/images/about.jpg",
         storyImageAlt:
           "“Every business starts as a dream in someone's mind. Our purpose is to give that dream a real address in Dubai.”",
+        storyVisionTitle: "The Vision Behind Manifest",
+        storyVisionLead: "Every great business begins with a dream. Ours began with a belief.",
+        storyFounderLead:
+          "Behind Manifest Business Services is Bhavik, an entrepreneur driven by a simple yet powerful belief: every vision deserves the opportunity to become reality.",
+        storyFounderText:
+          "With over 6 years of experience in the business setup and company formation industry, Bhavik has developed a deep understanding of the challenges, aspirations and opportunities that come with starting a business. His approach has always been guided by three core values — professionalism, transparency and putting clients first.",
+        storyOriginTitle: "But Manifest was born from something more personal.",
+        storyOriginP1:
+          "It began with his own dream of building something meaningful — a business of his own. What started as a vision gradually transformed into a purpose, and in 2025, that purpose became Manifest Business Services.",
+        storyOriginP2:
+          "The name Manifest represents more than just a brand. It reflects the belief that dreams can become reality when vision is supported by dedication, perseverance and purposeful action.",
+        storyOriginP3:
+          "Today, Bhavik leads Manifest with a clear mission: to simplify the journey of entrepreneurship, empower aspiring business owners and turn the often-complex process of business setup into a seamless experience.",
+        storyOriginImage: "/images/dubai-skyline-day.jpg",
+        storyOriginImageAlt: "Sunrise over the Dubai skyline and Sheikh Zayed Road",
+        storyClosingLead: "Because at Manifest, we believe that we're not just helping people start businesses.",
+        storyClosingTitle: "We're helping them bring their dreams to life.",
+        storyCtaLabel: "Manifest your business dreams with us",
         stats: [
           { v: "4.9", k: "Google rating" },
           { v: "98%", k: "Client satisfaction" },

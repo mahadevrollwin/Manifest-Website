@@ -326,7 +326,12 @@ function withMissingDefaults(stored: CmsDocument): CmsDocument {
     ...stored,
     posts: normalizePosts(stored.posts),
     site: { ...defaults.site, ...stored.site },
-    pages: { ...defaults.pages, ...stored.pages },
+    pages: {
+      ...defaults.pages,
+      ...stored.pages,
+      // The "Our story" section gained fields after the About page was first published.
+      about: { ...defaults.pages.about, ...stored.pages.about },
+    },
   };
 }
 

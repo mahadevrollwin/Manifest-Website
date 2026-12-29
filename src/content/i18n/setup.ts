@@ -204,6 +204,24 @@ export const setupAr: Record<string, string> = {
   "Honest advice, clear costs, and one team that stays with you long after your licence is issued.":
     "نصيحة صادقة وتكاليف واضحة وفريق واحد يبقى معك طويلًا بعد إصدار رخصتك.",
   "Our story": "قصتنا",
+  "The Vision Behind Manifest": "الرؤية وراء مانيفست",
+  "Every great business begins with a dream. Ours began with a belief.":
+    "كل عمل عظيم يبدأ بحلم، أما عملنا فقد بدأ بإيمان.",
+  "Behind Manifest Business Services is Bhavik, an entrepreneur driven by a simple yet powerful belief: every vision deserves the opportunity to become reality.":
+    "يقف وراء Manifest Business Services رائد الأعمال بهافيك، الذي يحركه إيمان بسيط لكنه عميق: كل رؤية تستحق فرصة لتصبح واقعًا.",
+  "With over 6 years of experience in the business setup and company formation industry, Bhavik has developed a deep understanding of the challenges, aspirations and opportunities that come with starting a business. His approach has always been guided by three core values — professionalism, transparency and putting clients first.":
+    "بخبرة تزيد على 6 سنوات في مجال تأسيس الأعمال والشركات، اكتسب بهافيك فهمًا عميقًا للتحديات والطموحات والفرص التي ترافق بدء أي عمل. ولطالما استند نهجه إلى ثلاث قيم أساسية: الاحترافية والشفافية ووضع العملاء أولًا.",
+  "But Manifest was born from something more personal.": "لكن مانيفست وُلدت من دافع أكثر خصوصية.",
+  "It began with his own dream of building something meaningful — a business of his own. What started as a vision gradually transformed into a purpose, and in 2025, that purpose became Manifest Business Services.":
+    "بدأت بحلمه في بناء شيء ذي معنى: عمل خاص به. وما بدأ كرؤية تحوّل تدريجيًا إلى غاية، وفي عام 2025 أصبحت تلك الغاية Manifest Business Services.",
+  "The name Manifest represents more than just a brand. It reflects the belief that dreams can become reality when vision is supported by dedication, perseverance and purposeful action.":
+    "اسم مانيفست أكثر من مجرد علامة تجارية؛ فهو يعكس الإيمان بأن الأحلام يمكن أن تصبح واقعًا حين تقترن الرؤية بالتفاني والمثابرة والعمل الهادف.",
+  "Today, Bhavik leads Manifest with a clear mission: to simplify the journey of entrepreneurship, empower aspiring business owners and turn the often-complex process of business setup into a seamless experience.":
+    "واليوم يقود بهافيك مانيفست بمهمة واضحة: تبسيط رحلة ريادة الأعمال، وتمكين أصحاب الأعمال الطموحين، وتحويل عملية التأسيس المعقدة في كثير من الأحيان إلى تجربة سلسة.",
+  "Because at Manifest, we believe that we're not just helping people start businesses.":
+    "لأننا في مانيفست نؤمن بأننا لا نساعد الناس على بدء أعمالهم فحسب.",
+  "We're helping them bring their dreams to life.": "بل نساعدهم على تحقيق أحلامهم.",
+  "Manifest your business dreams with us": "حقّق أحلام عملك معنا",
   "Built in Dubai for founders from everywhere": "وُلدت في دبي لتخدم المؤسسين من كل مكان",
   "Today our team helps entrepreneurs, freelancers and international companies choose the right structure, get licensed and stay compliant, from our office in Fahidi Heights, Dubai.":
     "اليوم يساعد فريقنا رواد الأعمال والمستقلين والشركات الدولية على اختيار الهيكل المناسب والحصول على الرخصة والبقاء ملتزمين بالأنظمة، وذلك من مكتبنا في فهيدي هايتس بدبي.",
