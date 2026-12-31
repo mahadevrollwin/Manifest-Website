@@ -2080,6 +2080,7 @@ export const postsAr: Record<string, PostAr> = {
 <p>اختر الهيكل وفقًا لأماكن وجود عملائك وما تنوي بيعه وكيف تخطط للتوسع.</p>
 <p>لمقارنة مفصلة، اقرأ <a href="/blog/mainland-vs-free-zone-dubai-which-is-right-for-your-business/">البر الرئيسي أم المنطقة الحرة في دبي: أيهما الأنسب لعملك؟</a></p>
 <h2>أمثلة على الميزانيات لأنواع مختلفة من الأعمال</h2>
+<img src="https://raw.githubusercontent.com/mahadevrollwin/Manifest-Website/cms-data/uploads/1798695769362-Example-Budgets-for-Different-Types-of-Businesses.jpg" alt="أمثلة على الميزانيات لأنواع مختلفة من الأعمال" loading="lazy" />
 <p>لا يوجد مبلغ استثمار واحد يناسب كل رائد أعمال.</p>
 <p>توضح الأمثلة التالية كيف تؤثر متطلبات الأعمال المختلفة في الميزانية. وهي سيناريوهات توضيحية للتخطيط وليست عروض أسعار مضمونة للباقات.</p>
 <h3>1. أصحاب العمل الحر ورواد الأعمال الأفراد</h3>
@@ -2143,6 +2144,7 @@ export const postsAr: Record<string, PostAr> = {
 </ul>
 <p>وتزداد التكلفة مع زيادة عدد الموظفين ومتطلبات الترخيص والهجرة الخاصة بالشركة.</p>
 <h2>تكاليف خفية ينبغي إدراجها في ميزانية عملك في دبي</h2>
+<img src="https://raw.githubusercontent.com/mahadevrollwin/Manifest-Website/cms-data/uploads/1798695803209-Hidden-Costs-to-Include-in-Your-Dubai-Business-Budget.jpg" alt="تكاليف خفية ينبغي إدراجها في ميزانية عملك في دبي" loading="lazy" />
 <p>يركز كثير من رواد الأعمال على رسوم الرخصة الأولية ويغفلون النفقات التي تظهر بعد التسجيل.</p>
 <p>وقد تؤثر هذه التكاليف الإضافية في التدفق النقدي خلال السنة الأولى.</p>
 <h3>1. التجديد السنوي للرخصة</h3>
@@ -2240,6 +2242,7 @@ export const postsAr: Record<string, PostAr> = {
 <p>قد تتكرر بعض النفقات، مثل إنجاز التأشيرات والمستندات، عند توظيف موظفين أو تجديد المستندات أو إجراء تغييرات على الشركة.</p>
 <p>ضع ميزانيات منفصلة لتأسيس الشركة والامتثال السنوي والعمليات التجارية اليومية.</p>
 <h2>كيف تخفض تكاليف تأسيس عملك في دبي</h2>
+<img src="https://raw.githubusercontent.com/mahadevrollwin/Manifest-Website/cms-data/uploads/1798695840141-How-to-Reduce-Your-Dubai-Business-Setup-Costs.jpg" alt="كيف تخفض تكاليف تأسيس عملك في دبي" loading="lazy" />
 <p>لا يعني بدء عمل تجاري في دبي أن عليك إنفاق المال على كل خدمة أو مرفق متاح.</p>
 <p>يمكنك التحكم في استثمارك الأولي من خلال اتخاذ قرارات مدروسة.</p>
 <h3>1. اختر جهة التسجيل المناسبة</h3>
@@ -2274,6 +2277,7 @@ export const postsAr: Record<string, PostAr> = {
 <p>لذا جهّز المحاسبة والمستندات وتذكيرات التجديد منذ البداية.</p>
 <p>يمكنك أيضًا الاطلاع على <a href="/services/pro-services-dubai/">خدمات PRO في دبي</a> للحصول على المساعدة في الإجراءات الحكومية وعمليات التجديد ذات الصلة.</p>
 <h2>كيف تخطط لميزانية عملك قبل تقديم الطلب</h2>
+<img src="https://raw.githubusercontent.com/mahadevrollwin/Manifest-Website/cms-data/uploads/1798695866969-How-to-Plan-Your-Business-Budget-Before-Applying.jpg" alt="كيف تخطط لميزانية عملك قبل تقديم الطلب" loading="lazy" />
 <p>قبل الاستثمار في تأسيس الشركة، أعدّ ميزانية تستند إلى متطلبات عملك الفعلية.</p>
 <p>استخدم قائمة التحقق البسيطة التالية:</p>
 <p><strong>الخطوة 1: حدد نشاطك التجاري</strong></p>
