@@ -1,4 +1,5 @@
 import { cacheLife, cacheTag } from "next/cache";
+import { isPostLive } from "@/content/posts";
 import { loadCmsDocument } from "./store";
 import type { CmsDocument, CmsServicePage, CmsSite } from "./types";
 
@@ -9,12 +10,19 @@ import type { CmsDocument, CmsServicePage, CmsSite } from "./types";
  * Publishing in the admin calls `updateTag("cms")` (or `revalidateTag("cms")` from the
  * route handler), which expires this entry and the prerendered pages built from it, so
  * edits still go live on the next request. The hourly revalidate is only a safety net.
+ *
+ * Scheduled posts are left out until their time. The cache is set to refresh when the next one is
+ * due, and the /api/cms/scheduled/ cron job expires it at that minute even without any visitors.
  */
 export async function getCms(): Promise<CmsDocument> {
   "use cache";
   cacheTag("cms");
-  cacheLife("hours");
-  return loadCmsDocument();
+  const doc = await loadCmsDocument();
+  const now = Date.now();
+  const nextDue = Math.min(...doc.posts.filter((p) => !isPostLive(p, now)).map((p) => Date.parse(p.publishAt!) || Infinity));
+  // Same as the "hours" profile, but refreshed earlier when a scheduled post is due within the hour.
+  cacheLife({ stale: 300, revalidate: Math.min(3600, Math.max(1, Math.ceil((nextDue - now) / 1000))), expire: 86400 });
+  return { ...doc, posts: doc.posts.filter((p) => isPostLive(p, now)) };
 }
 
 export async function getCmsSite(): Promise<CmsSite> {

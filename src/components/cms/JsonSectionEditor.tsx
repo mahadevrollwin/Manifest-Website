@@ -4,6 +4,8 @@ import { useEffect, useMemo, useState } from "react";
 import { publishLargeSection } from "@/lib/cms/client-publish";
 import { clearDraft, readDraft, saveDraft, type Draft } from "@/lib/cms/draft-store";
 import { uploadEmbeddedImages } from "@/lib/cms/embedded-images";
+import { isPostLive } from "@/content/posts";
+import { PostPublishing, PostScheduleBadge, SchedulingContext, formatWhen, postKey, type EditorPost } from "./PostPublishing";
 import { RichHtmlEditor } from "./RichHtmlEditor";
 
 type Props = {
@@ -104,7 +106,10 @@ function Field({
         {value.map((item, index) => (
           <div key={index} className="space-y-3 border border-dashed border-olive-deep/20 bg-ivory/50 p-3">
             <div className="flex items-center justify-between gap-2">
-              <span className="text-xs font-semibold tracking-wide text-ink-soft uppercase">Item {index + 1}</span>
+              <span className="flex flex-wrap items-center gap-2 text-xs font-semibold tracking-wide text-ink-soft uppercase">
+                Item {index + 1}
+                {label === "posts" && <PostScheduleBadge post={item as EditorPost} />}
+              </span>
               <button
                 type="button"
                 className="text-xs text-red-800 underline"
@@ -123,6 +128,13 @@ function Field({
               }}
               onUpload={onUpload}
             />
+            {label === "posts" && (
+              <PostPublishing
+                index={index}
+                post={item as EditorPost}
+                onChange={(v) => onChange(value.map((old, i) => (i === index ? v : old)))}
+              />
+            )}
           </div>
         ))}
         <button
@@ -152,8 +164,9 @@ function Field({
     );
   }
   if (value && typeof value === "object") {
-    // `updatedAt` on a post is stamped automatically on publish, so it is not an editable field.
-    const entries = Object.entries(value as Record<string, unknown>).filter(([k]) => k !== "updatedAt");
+    // `updatedAt` on a post is stamped automatically on publish, so it is not an editable field;
+    // `publishAt` has its own date and time control (PostPublishing).
+    const entries = Object.entries(value as Record<string, unknown>).filter(([k]) => k !== "updatedAt" && k !== "publishAt");
     return (
       <fieldset className="space-y-4 border border-olive-deep/15 p-4">
         <legend className="px-2 text-sm font-semibold text-olive-deep">{label}</legend>
@@ -186,6 +199,20 @@ export function JsonSectionEditor({ sectionPath, sectionLabel }: Props) {
   const [published, setPublished] = useState<string | null>(null);
   const [pendingDraft, setPendingDraft] = useState<Draft | null>(null);
   const [draftFailed, setDraftFailed] = useState(false);
+  // Which post's own publish/schedule button was used last, so its result shows next to it.
+  const [activePost, setActivePost] = useState<number | null>(null);
+  const [now, setNow] = useState(() => Date.now());
+
+  useEffect(() => {
+    const timer = setInterval(() => setNow(Date.now()), 15_000);
+    return () => clearInterval(timer);
+  }, []);
+
+  // Posts as last published, to tell a post that is on the website now from a new one.
+  const publishedPosts = useMemo(() => {
+    if (sectionPath !== "posts" || published === null) return new Map<string, EditorPost>();
+    return new Map((JSON.parse(published) as EditorPost[]).map((p) => [postKey(p), p]));
+  }, [sectionPath, published]);
 
   // Keep unpublished edits in this browser (debounced) until they are published.
   useEffect(() => {
@@ -252,10 +279,23 @@ export function JsonSectionEditor({ sectionPath, sectionLabel }: Props) {
     return data.url;
   }
 
-  async function publish() {
-    setStatus("saving");
+  async function publish(fromPost: number | null = null) {
+    setActivePost(fromPost);
     setError("");
     setNotice("");
+    const scheduled = sectionPath === "posts" ? (value as EditorPost[]).filter((p) => !isPostLive(p, Date.now())) : [];
+    const incomplete = scheduled.find((p) => Number.isNaN(Date.parse(p.publishAt!)) || !postKey(p));
+    if (incomplete) {
+      setError(
+        postKey(incomplete)
+          ? `Choose a full date and time for the scheduled post "${incomplete.title || incomplete.slug}".`
+          : "Give the scheduled post a title first.",
+      );
+      setStatus("error");
+      return;
+    }
+    const newlyScheduled = scheduled.filter((p) => publishedPosts.get(postKey(p))?.publishAt !== p.publishAt);
+    setStatus("saving");
     try {
       // Images pasted straight into a post body can be embedded as huge data: URLs. Upload them as
       // normal image files and use their URLs instead, so the post publishes with every image kept.
@@ -269,7 +309,14 @@ export function JsonSectionEditor({ sectionPath, sectionLabel }: Props) {
       setPublished(JSON.stringify(toPublish));
       void clearDraft(sectionPath);
       setPendingDraft(null);
-      setNotice(count > 0 ? `${count} embedded image${count === 1 ? " was" : "s were"} uploaded and linked.` : "");
+      setNotice(
+        [
+          ...newlyScheduled.map((p) => `"${p.title || p.slug}" is scheduled for ${formatWhen(p.publishAt!)}.`),
+          count > 0 ? `${count} embedded image${count === 1 ? " was" : "s were"} uploaded and linked.` : "",
+        ]
+          .filter(Boolean)
+          .join(" "),
+      );
       setUpdatedAt(data.updatedAt || "");
       setStorage(data.storage || storage);
       setStatus("saved");
@@ -309,7 +356,7 @@ export function JsonSectionEditor({ sectionPath, sectionLabel }: Props) {
         </div>
         <button
           type="button"
-          onClick={publish}
+          onClick={() => publish()}
           disabled={status === "saving"}
           className="bg-olive-deep px-5 py-2.5 text-sm font-semibold text-ivory disabled:opacity-60"
         >
@@ -355,7 +402,9 @@ export function JsonSectionEditor({ sectionPath, sectionLabel }: Props) {
         </p>
       )}
       {value !== null && (
-        <Field label={sectionPath.split(".").at(-1) || sectionPath} value={value} onChange={setValue} onUpload={upload} />
+        <SchedulingContext.Provider value={{ now, publishedPosts, status, notice, error, activePost, publish }}>
+          <Field label={sectionPath.split(".").at(-1) || sectionPath} value={value} onChange={setValue} onUpload={upload} />
+        </SchedulingContext.Provider>
       )}
     </div>
   );

@@ -138,8 +138,8 @@ async function githubHeaders(extra: Record<string, string> = {}) {
   return headers;
 }
 
-async function readGithub(): Promise<CmsDocument | null> {
-  // Resolve branch → commit, then fetch by commit (avoids stale raw branch CDN).
+/** Commit the CMS branch points at right now, or null when GitHub can't be read. */
+async function githubHeadSha(): Promise<string | null> {
   const refRes = await fetch(`https://api.github.com/repos/${GITHUB_REPO}/git/ref/heads/${GITHUB_BRANCH}`, {
     headers: await githubHeaders(),
     cache: "no-store",
@@ -149,7 +149,12 @@ async function readGithub(): Promise<CmsDocument | null> {
     return null;
   }
   const ref = (await refRes.json()) as { object?: { sha?: string } };
-  const sha = ref.object?.sha;
+  return ref.object?.sha || null;
+}
+
+async function readGithub(): Promise<CmsDocument | null> {
+  // Resolve branch → commit, then fetch by commit (avoids stale raw branch CDN).
+  const sha = await githubHeadSha();
   if (!sha) return null;
 
   const rawRes = await fetch(
@@ -354,6 +359,22 @@ export async function loadCmsDocument(): Promise<CmsDocument> {
   return buildDefaultCmsDocument();
 }
 
+let scheduleMemo: { sha: string; times: number[] } | null = null;
+
+/**
+ * Go-live times of all posts that have a schedule. Called every minute by the cron job, so on GitHub
+ * storage the (large) document is only downloaded again after the branch has moved.
+ */
+export async function loadPostSchedule(): Promise<number[]> {
+  const sha = cmsStorageMode() === "github" ? await githubHeadSha() : null;
+  if (sha && scheduleMemo?.sha === sha) return scheduleMemo.times;
+  const { posts, updatedAt } = await loadCmsDocument();
+  const times = posts.map((p) => Date.parse(p.publishAt || "")).filter((t) => !Number.isNaN(t));
+  // Never remember the built-in defaults that stand in when the stored document can't be read.
+  if (sha && updatedAt !== new Date(0).toISOString()) scheduleMemo = { sha, times };
+  return times;
+}
+
 /**
  * Makes CMS posts safe to route and render: a URL-safe slug (from the title when left empty),
  * unique slugs, and no half-filled entries without a title. Idempotent, so it runs on every read and save.
@@ -370,8 +391,10 @@ function normalizePosts(posts: CmsPost[] | undefined): CmsPost[] {
     const base = slug;
     while (seen.has(slug)) slug = `${base}-${n++}`;
     seen.add(slug);
+    const { publishAt, ...rest } = post;
     out.push({
-      ...post,
+      ...rest,
+      ...(publishAt ? { publishAt: String(publishAt) } : {}),
       slug,
       title: String(post.title || ""),
       // Stray spaces would make the blog listing show the same topic filter twice.

@@ -12,6 +12,8 @@ export type Post = {
   legacyPath?: boolean;
   /** Set by the CMS when the post is added or edited. */
   updatedAt?: string;
+  /** ISO time a scheduled post goes live. Missing means it is live as soon as it is published. */
+  publishAt?: string;
 };
 
 export const posts: Post[] = [
@@ -97,14 +99,22 @@ export function getPost(slug: string) {
   return post;
 }
 
-/** Time of a post's latest publish or edit (falls back to its publish date) for "latest first" ordering. */
-export function postActivityTime(post: { date: string; updatedAt?: string }) {
-  const t = Date.parse(post.updatedAt || post.date);
-  return Number.isNaN(t) ? 0 : t;
+/** Whether a post may be shown at `now`. An unreadable schedule keeps the post hidden rather than leaking it early. */
+export function isPostLive(post: { publishAt?: string }, now: number) {
+  return !post.publishAt || Date.parse(post.publishAt) <= now;
+}
+
+/**
+ * Time of a post's latest publish or edit (falls back to its publish date) for "latest first" ordering.
+ * A scheduled post counts from the moment it went live, not from when it was written.
+ */
+export function postActivityTime(post: { date: string; updatedAt?: string; publishAt?: string }) {
+  const t = Date.parse(post.updatedAt || post.date) || 0;
+  return Math.max(t, Date.parse(post.publishAt || "") || 0);
 }
 
 /** Newest or most recently edited posts first. */
-export function sortPostsByActivity<T extends { date: string; updatedAt?: string }>(list: T[]): T[] {
+export function sortPostsByActivity<T extends { date: string; updatedAt?: string; publishAt?: string }>(list: T[]): T[] {
   return [...list].sort((a, b) => postActivityTime(b) - postActivityTime(a));
 }
 

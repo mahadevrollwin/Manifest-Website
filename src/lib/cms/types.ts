@@ -45,6 +45,8 @@ export type CmsPost = {
   legacyPath?: boolean;
   /** Set automatically when the post is added or changed in a publish; drives the blog listing order. */
   updatedAt?: string;
+  /** ISO time a scheduled post goes live. Missing means it is live as soon as it is published. */
+  publishAt?: string;
 };
 
 export type CmsFaqGroup = {
