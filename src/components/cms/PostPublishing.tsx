@@ -85,12 +85,24 @@ export function PostPublishing({
     else onChange({ ...post, publishAt: when.toISOString(), date: local.slice(0, 10) });
   }
 
-  function chooseSchedule() {
-    const tomorrow = new Date(now);
+  /** Schedules the post this many minutes from now, rounded up to a whole minute. */
+  function scheduleIn(minutes: number) {
+    setSchedule(toLocalInput(new Date(Math.ceil(Date.now() / 60_000 + minutes) * 60_000)));
+  }
+
+  function scheduleTomorrow() {
+    const tomorrow = new Date();
     tomorrow.setDate(tomorrow.getDate() + 1);
     tomorrow.setHours(9, 0, 0, 0);
     setSchedule(toLocalInput(tomorrow));
   }
+
+  const shortcuts: [string, () => void][] = [
+    ["In 30 minutes", () => scheduleIn(30)],
+    ["In 1 hour", () => scheduleIn(60)],
+    ["In 3 hours", () => scheduleIn(180)],
+    ["Tomorrow 9:00 AM", scheduleTomorrow],
+  ];
 
   function choosePublish() {
     const { publishAt: _removed, ...rest } = post;
@@ -114,12 +126,25 @@ export function PostPublishing({
           {liveNow ? "Published" : "Publish now"}
         </label>
         <label className="flex items-center gap-2">
-          <input type="radio" name={`publishing-${index}`} checked={scheduling} onChange={chooseSchedule} />
+          <input type="radio" name={`publishing-${index}`} checked={scheduling} onChange={() => scheduleIn(30)} />
           Schedule for later
         </label>
       </div>
       {scheduling && (
         <div className="space-y-2">
+          <div className="flex flex-wrap gap-2">
+            {shortcuts.map(([label, choose]) => (
+              <button
+                key={label}
+                type="button"
+                onClick={choose}
+                className="border border-olive-deep/20 px-3 py-1.5 text-olive-deep hover:border-champagne"
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+          <p className="text-ink-soft">Or pick any date and time, including later today.</p>
           <label className="block">
             <span className="mb-1 block font-medium text-olive-deep">Go live on (your time, {timeZone})</span>
             <input
