@@ -5,6 +5,7 @@ import Link from "next/link";
 import { ArrowUpRight, Clock } from "lucide-react";
 import { Reveal } from "./Reveal";
 import { useLang } from "./useLang";
+import type { PostAr } from "@/content/posts";
 import { formatPostDate, formatReadingTime, localizePost } from "@/content/posts-ar";
 
 export type InsightCard = {
@@ -16,6 +17,7 @@ export type InsightCard = {
   image: string;
   excerpt: string;
   readingMinutes: number;
+  ar?: PostAr;
 };
 
 /** The three article cards of the homepage "Latest insights" strip; text is localized in the browser. */

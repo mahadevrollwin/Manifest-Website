@@ -29,9 +29,13 @@ export async function BlogArticle({ slug }: { slug: string }) {
   if (!post) notFound();
 
   // Related posts only show as links, so their (possibly very long) bodies stay off the page.
-  const related = cms.posts.filter((p) => p.slug !== slug).map((p) => ({ ...p, html: "" })) as Post[];
+  const related = cms.posts.filter((p) => p.slug !== slug).map((p) => ({ ...p, html: "", ar: p.ar && { ...p.ar, html: "" } })) as Post[];
   // The body is CMS-authored HTML: clean it against an allowlist before it reaches the page.
-  const articlePost = { ...post, html: await sanitizePostHtml(post.html) } as Post;
+  const articlePost = {
+    ...post,
+    html: await sanitizePostHtml(post.html),
+    ar: post.ar && { ...post.ar, html: await sanitizePostHtml(post.ar.html ?? "") },
+  } as Post;
   const site = cms.site;
 
   const articleJsonLd = {

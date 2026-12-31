@@ -1,7 +1,7 @@
 import { put, list, del } from "@vercel/blob";
 import { promises as fs } from "fs";
 import path from "path";
-import type { CmsDocument, CmsPost } from "./types";
+import type { CmsDocument, CmsPost, PostTranslations } from "./types";
 import { buildDefaultCmsDocument } from "./defaults";
 import { resolveGithubToken } from "./github-credential";
 import { slugify } from "@/content/posts";
@@ -178,10 +178,15 @@ async function readGithub(): Promise<CmsDocument | null> {
 }
 
 /**
- * Commits the document through the Git Data API (blob → tree → commit → ref). Unlike the Contents
- * API it handles files of many megabytes, so a long blog post never blocks a publish.
+ * Commits one file to the CMS branch through the Git Data API (blob → tree → commit → ref). Unlike the
+ * Contents API it handles files of many megabytes, so a long blog post never blocks a publish.
+ * Other files on the branch are left as they are. `build` receives the commit being built on and runs
+ * again if another write moved the branch in the meantime; returning null cancels the commit.
  */
-async function writeGithub(doc: CmsDocument) {
+async function commitGithubFile(
+  filePath: string,
+  build: (headSha: string) => Promise<{ content: string; message: string } | null>,
+): Promise<boolean> {
   const token = githubToken();
   if (!token) {
     throw new Error(
@@ -201,36 +206,134 @@ async function writeGithub(doc: CmsDocument) {
     return (await res.json()) as T;
   }
 
-  const blob = await call<{ sha: string }>(`${api}/blobs`, {
-    method: "POST",
-    body: JSON.stringify({ content: Buffer.from(JSON.stringify(doc), "utf8").toString("base64"), encoding: "base64" }),
-  });
-
+  let saved = { content: "", sha: "" };
   // Retry once if another publish moved the branch between reading and updating it.
   for (let attempt = 0; ; attempt++) {
     const ref = await call<{ object: { sha: string } }>(`${api}/ref/heads/${GITHUB_BRANCH}`);
+    const file = await build(ref.object.sha);
+    if (!file) return false;
+    if (!saved.sha || saved.content !== file.content) {
+      const blob = await call<{ sha: string }>(`${api}/blobs`, {
+        method: "POST",
+        body: JSON.stringify({ content: Buffer.from(file.content, "utf8").toString("base64"), encoding: "base64" }),
+      });
+      saved = { content: file.content, sha: blob.sha };
+    }
     const parent = await call<{ tree: { sha: string } }>(`${api}/commits/${ref.object.sha}`);
     const tree = await call<{ sha: string }>(`${api}/trees`, {
       method: "POST",
       body: JSON.stringify({
         base_tree: parent.tree.sha,
-        tree: [{ path: GITHUB_PATH, mode: "100644", type: "blob", sha: blob.sha }],
+        tree: [{ path: filePath, mode: "100644", type: "blob", sha: saved.sha }],
       }),
     });
     const commit = await call<{ sha: string }>(`${api}/commits`, {
       method: "POST",
-      body: JSON.stringify({ message: `CMS publish ${doc.updatedAt}`, tree: tree.sha, parents: [ref.object.sha] }),
+      body: JSON.stringify({ message: file.message, tree: tree.sha, parents: [ref.object.sha] }),
     });
     try {
       await call(`${api}/refs/heads/${GITHUB_BRANCH}`, {
         method: "PATCH",
         body: JSON.stringify({ sha: commit.sha, force: false }),
       });
-      return;
+      return true;
     } catch (error) {
       if (attempt >= 1) throw error;
     }
   }
+}
+
+async function writeGithub(doc: CmsDocument) {
+  const content = JSON.stringify(doc);
+  await commitGithubFile(GITHUB_PATH, async () => ({ content, message: `CMS publish ${doc.updatedAt}` }));
+}
+
+/* ------------------------------------------------------------------------------------------------
+ * Automatic Arabic translations live in their own file next to the content document, so saving one
+ * can never overwrite something published in the admin at the same moment, and the other way round.
+ * ---------------------------------------------------------------------------------------------- */
+
+const TRANSLATIONS_FILE = "posts-ar.json";
+const TRANSLATIONS_REDIS_KEY = "manifest:cms:posts-ar";
+
+async function redisCommand(command: string[]): Promise<string | null> {
+  const cfg = redisConfig()!;
+  const res = await fetch(cfg.url, {
+    method: "POST",
+    headers: { Authorization: `Bearer ${cfg.token}`, "Content-Type": "application/json" },
+    body: JSON.stringify(command),
+    cache: "no-store",
+  });
+  if (!res.ok) throw new Error(`Redis request failed: ${res.status}`);
+  return ((await res.json()) as { result?: string | null }).result ?? null;
+}
+
+/** Saved translations by post slug. Throws when they can't be read, so a bad read is never saved back. */
+export async function loadPostTranslations(atSha?: string): Promise<PostTranslations> {
+  const mode = cmsStorageMode();
+  if (mode === "github") {
+    const sha = atSha ?? (await githubHeadSha());
+    if (!sha) throw new Error("GitHub can't be read right now");
+    const res = await fetch(`https://raw.githubusercontent.com/${GITHUB_REPO}/${sha}/${TRANSLATIONS_FILE}`, {
+      cache: "no-store",
+    });
+    if (res.status === 404) return {};
+    if (!res.ok) throw new Error(`Reading translations failed: ${res.status}`);
+    return (await res.json()) as PostTranslations;
+  }
+  if (mode === "redis") {
+    return JSON.parse((await redisCommand(["GET", TRANSLATIONS_REDIS_KEY])) || "{}") as PostTranslations;
+  }
+  if (mode === "blob") {
+    const { blobs } = await list({ prefix: `cms/${TRANSLATIONS_FILE}`, limit: 1, token: blobToken() });
+    if (!blobs[0]) return {};
+    const res = await fetch(`${blobs[0].url}?v=${+new Date(blobs[0].uploadedAt)}`, { cache: "no-store" });
+    if (!res.ok) throw new Error(`Reading translations failed: ${res.status}`);
+    return (await res.json()) as PostTranslations;
+  }
+  try {
+    return JSON.parse(await fs.readFile(path.join(path.dirname(LOCAL_PATH), TRANSLATIONS_FILE), "utf8")) as PostTranslations;
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") return {};
+    throw error;
+  }
+}
+
+/** Reads, changes and saves the translations. `change` returns null to leave them as they are. */
+export async function updatePostTranslations(
+  message: string,
+  change: (current: PostTranslations) => PostTranslations | null,
+): Promise<boolean> {
+  const mode = cmsStorageMode();
+  if (mode === "github") {
+    return commitGithubFile(TRANSLATIONS_FILE, async (sha) => {
+      const next = change(await loadPostTranslations(sha));
+      return next && { content: JSON.stringify(next), message };
+    });
+  }
+  const next = change(await loadPostTranslations());
+  if (!next) return false;
+  const content = JSON.stringify(next);
+  if (mode === "redis") {
+    await redisCommand(["SET", TRANSLATIONS_REDIS_KEY, content]);
+  } else if (mode === "blob") {
+    await put(`cms/${TRANSLATIONS_FILE}`, content, {
+      access: "public",
+      contentType: "application/json",
+      addRandomSuffix: false,
+      allowOverwrite: true,
+      token: blobToken(),
+    });
+  } else {
+    await fs.mkdir(path.dirname(LOCAL_PATH), { recursive: true });
+    await fs.writeFile(path.join(path.dirname(LOCAL_PATH), TRANSLATIONS_FILE), content, "utf8");
+  }
+  return true;
+}
+
+/** Changes whenever anything stored in the CMS changes; null when the storage has no such marker. */
+export async function cmsRevision(): Promise<string | null> {
+  return cmsStorageMode() === "github" ? githubHeadSha() : null;
 }
 
 /* ------------------------------------------------------------------------------------------------

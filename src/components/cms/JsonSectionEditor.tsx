@@ -5,6 +5,7 @@ import { publishLargeSection } from "@/lib/cms/client-publish";
 import { clearDraft, readDraft, saveDraft, type Draft } from "@/lib/cms/draft-store";
 import { uploadEmbeddedImages } from "@/lib/cms/embedded-images";
 import { isPostLive } from "@/content/posts";
+import { ArabicStatusProvider } from "./ArabicStatus";
 import { PostPublishing, PostScheduleBadge, SchedulingContext, formatWhen, postKey, type EditorPost } from "./PostPublishing";
 import { RichHtmlEditor } from "./RichHtmlEditor";
 
@@ -403,7 +404,9 @@ export function JsonSectionEditor({ sectionPath, sectionLabel }: Props) {
       )}
       {value !== null && (
         <SchedulingContext.Provider value={{ now, publishedPosts, status, notice, error, activePost, publish }}>
-          <Field label={sectionPath.split(".").at(-1) || sectionPath} value={value} onChange={setValue} onUpload={upload} />
+          <ArabicStatusProvider enabled={sectionPath === "posts"}>
+            <Field label={sectionPath.split(".").at(-1) || sectionPath} value={value} onChange={setValue} onUpload={upload} />
+          </ArabicStatusProvider>
         </SchedulingContext.Provider>
       )}
     </div>

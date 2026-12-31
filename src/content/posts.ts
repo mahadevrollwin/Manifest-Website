@@ -14,7 +14,12 @@ export type Post = {
   updatedAt?: string;
   /** ISO time a scheduled post goes live. Missing means it is live as soon as it is published. */
   publishAt?: string;
+  /** Automatic Arabic translation, attached by getCms(). A hand-written one in posts-ar.ts wins over it. */
+  ar?: PostAr;
 };
+
+/** Arabic version of a post. Fields left out fall back to the English post. */
+export type PostAr = Partial<Pick<Post, "title" | "description" | "excerpt" | "category" | "html">>;
 
 export const posts: Post[] = [
   {

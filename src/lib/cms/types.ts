@@ -1,3 +1,5 @@
+import type { PostAr } from "@/content/posts";
+
 /** Serializable service-page payload (React-only `media` stays in code). */
 export type CmsServicePage = {
   id: string;
@@ -47,7 +49,26 @@ export type CmsPost = {
   updatedAt?: string;
   /** ISO time a scheduled post goes live. Missing means it is live as soon as it is published. */
   publishAt?: string;
+  /** Automatic Arabic translation, attached by getCms() for the public pages. Not part of the stored post. */
+  ar?: PostAr;
 };
+
+/** State of one post's automatic Arabic translation. */
+export type PostTranslation = {
+  /** Latest finished translation, and the fingerprint of the English text it was made from. */
+  post?: PostAr;
+  source?: string;
+  translatedAt?: string;
+  /** Set while a run is working on the post. */
+  startedAt?: string;
+  /** Failed runs for the English text `failedSource`, for spacing out the retries. */
+  attempts?: number;
+  failedAt?: string;
+  failedSource?: string;
+  error?: string;
+};
+
+export type PostTranslations = Record<string, PostTranslation>;
 
 export type CmsFaqGroup = {
   id: string;

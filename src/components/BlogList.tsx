@@ -5,6 +5,7 @@ import Image from "@/components/CmsImage";
 import Link from "next/link";
 import { ArrowUpRight, Clock } from "lucide-react";
 import { useLang } from "./useLang";
+import type { PostAr } from "@/content/posts";
 import { formatPostDate, formatReadingTime, localizePost } from "@/content/posts-ar";
 
 export type BlogCard = {
@@ -16,6 +17,7 @@ export type BlogCard = {
   image: string;
   excerpt: string;
   readingMinutes: number;
+  ar?: PostAr;
 };
 
 function Meta({ post }: { post: BlogCard }) {

@@ -22,6 +22,7 @@ export async function LatestInsights() {
       image: post.image,
       excerpt: post.excerpt,
       readingMinutes: post.readingMinutes,
+      ar: post.ar && { title: post.ar.title, excerpt: post.ar.excerpt, category: post.ar.category },
     }));
 
   return (

@@ -1,6 +1,6 @@
 import { cacheLife, cacheTag } from "next/cache";
 import { isPostLive } from "@/content/posts";
-import { loadCmsDocument } from "./store";
+import { loadCmsDocument, loadPostTranslations } from "./store";
 import type { CmsDocument, CmsServicePage, CmsSite } from "./types";
 
 /**
@@ -13,16 +13,30 @@ import type { CmsDocument, CmsServicePage, CmsSite } from "./types";
  *
  * Scheduled posts are left out until their time. The cache is set to refresh when the next one is
  * due, and the /api/cms/scheduled/ cron job expires it at that minute even without any visitors.
+ *
+ * Posts that were translated automatically carry their Arabic version in `ar`.
  */
 export async function getCms(): Promise<CmsDocument> {
   "use cache";
   cacheTag("cms");
-  const doc = await loadCmsDocument();
+  const [doc, translations] = await Promise.all([
+    loadCmsDocument(),
+    loadPostTranslations().catch((error) => {
+      console.error("[cms] Failed to load Arabic translations", error);
+      return null;
+    }),
+  ]);
   const now = Date.now();
   const nextDue = Math.min(...doc.posts.filter((p) => !isPostLive(p, now)).map((p) => Date.parse(p.publishAt!) || Infinity));
   // Same as the "hours" profile, but refreshed earlier when a scheduled post is due within the hour.
-  cacheLife({ stale: 300, revalidate: Math.min(3600, Math.max(1, Math.ceil((nextDue - now) / 1000))), expire: 86400 });
-  return { ...doc, posts: doc.posts.filter((p) => isPostLive(p, now)) };
+  cacheLife({ stale: 300, revalidate: Math.min(translations ? 3600 : 60, Math.max(1, Math.ceil((nextDue - now) / 1000))), expire: 86400 });
+  const posts = doc.posts
+    .filter((p) => isPostLive(p, now))
+    .map((p) => {
+      const ar = translations?.[p.slug]?.post;
+      return ar ? { ...p, ar } : p;
+    });
+  return { ...doc, posts };
 }
 
 export async function getCmsSite(): Promise<CmsSite> {

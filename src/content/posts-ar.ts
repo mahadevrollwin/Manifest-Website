@@ -1,8 +1,10 @@
-import type { Post } from "./posts";
+import type { PostAr } from "./posts";
 import type { Lang } from "./i18n";
 
-/** Arabic versions of blog posts, by slug. Fields left out fall back to the English post. */
-export type PostAr = Partial<Pick<Post, "title" | "description" | "excerpt" | "category" | "html">>;
+/**
+ * Hand-written Arabic versions of blog posts, by slug. Posts without an entry here are translated
+ * automatically after they are published (src/lib/cms/translate-posts.ts).
+ */
 
 export const postsAr: Record<string, PostAr> = {
   "mainland-vs-free-zone-dubai-which-is-right-for-your-business": {
@@ -2525,9 +2527,9 @@ export const postsAr: Record<string, PostAr> = {
  * Returns the post in the requested language (English posts are returned as is). Works for full posts and for
  * trimmed cards (only the fields the card already has are replaced).
  */
-export function localizePost<T extends { slug: string }>(post: T, lang: Lang): T {
+export function localizePost<T extends { slug: string; ar?: PostAr }>(post: T, lang: Lang): T {
   if (lang !== "ar") return post;
-  const translated = postsAr[post.slug];
+  const translated = postsAr[post.slug] ?? post.ar;
   if (!translated) return post;
   const merged: Record<string, unknown> = { ...post };
   for (const [key, value] of Object.entries(translated)) {

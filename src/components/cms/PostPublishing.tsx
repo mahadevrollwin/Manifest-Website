@@ -2,6 +2,7 @@
 
 import { createContext, useContext } from "react";
 import { isPostLive, slugify } from "@/content/posts";
+import { ArabicStatus } from "./ArabicStatus";
 
 export type EditorPost = { slug?: string; title?: string; date?: string; publishAt?: string };
 
@@ -174,6 +175,7 @@ export function PostPublishing({
         </button>
         <span className="text-ink-soft">Saves every change on this page.</span>
       </div>
+      <ArabicStatus post={post} />
       {activePost === index && (error || notice || status === "saved") && (
         <p role="status" className={error ? "text-amber-900" : "text-olive-deep"}>
           {error || notice || "Published."}

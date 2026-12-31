@@ -9,6 +9,10 @@
     {
       "path": "/api/cms/scheduled/",
       "schedule": "* * * * *"
+    },
+    {
+      "path": "/api/cms/translate/",
+      "schedule": "* * * * *"
     }
   ]
 }
